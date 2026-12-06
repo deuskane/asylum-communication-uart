@@ -14,6 +14,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created
+-- 2026-12-04  1.1      mrosiere Scenario rx_error_ack (monitors mon)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -34,7 +35,7 @@ use     work.tb_UART_bfm_pkg.all;
 package tb_UART_tests_pkg is
 
   -- Names of the scenarios (valid items of TESTS_LIST)
-  constant C_TESTS : string := "reset_values,rx,rx_drift,rx_glitch,rx_parity,tx,loopback,tx_flow,rx_overrun,rx_pending,rx_errors,tx_irq,rts,echo,parity_policy,baud";
+  constant C_TESTS : string := "reset_values,rx,rx_drift,rx_glitch,rx_parity,tx,loopback,tx_flow,rx_overrun,rx_pending,rx_errors,tx_irq,rts,echo,parity_policy,baud,rx_error_ack";
 
   -- Run the scenario name
   procedure run_test
@@ -48,6 +49,7 @@ package tb_UART_tests_pkg is
     ;signal   rts_b    : in    std_logic  -- uart_rts_b_o
     ;signal   it       : in    std_logic  -- it_o
     ;signal   par_err  : in    std_logic  -- debug_o.uart_rx.parity_error
+    ;signal   mon      : in    t_tb_mon
     );
 
 end package tb_UART_tests_pkg;
@@ -65,6 +67,7 @@ package body tb_UART_tests_pkg is
     ;signal   rts_b    : in    std_logic  -- uart_rts_b_o
     ;signal   it       : in    std_logic  -- it_o
     ;signal   par_err  : in    std_logic  -- debug_o.uart_rx.parity_error
+    ;signal   mon      : in    t_tb_mon
     ) is
   begin
     if    string_eq(name, "reset_values")
@@ -115,6 +118,9 @@ package body tb_UART_tests_pkg is
     elsif string_eq(name, "baud")
     then
       work.tb_UART_baud_pkg.run(clk, sbi_if, rx, tx);
+    elsif string_eq(name, "rx_error_ack")
+    then
+      work.tb_UART_rx_error_ack_pkg.run(clk, sbi_if, rx, mon);
     else
       alert(TB_ERROR, "Unknown test " & name, C_TB_SCOPE);
     end if;

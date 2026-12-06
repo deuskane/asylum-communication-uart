@@ -11,6 +11,7 @@ lint_ghdl_synth_rx_only      : Synthesis check of sbi_UART_wrapper, RX only
 lint_ghdl_synth_tx_only      : Synthesis check of sbi_UART_wrapper, TX only
 sim_basic                    : Simulation of sbi_UART (UVVM) - build only (scenarios of TESTS_LIST)
 sim_basic_baud               : Simulation of sbi_UART (UVVM) - baud rate written by software (57600 baud)
+sim_basic_rx_error_ack       : Simulation of sbi_UART (UVVM) - RX framing error in the cycle of the write of 1 to isr, kept
 sim_basic_echo               : Simulation of sbi_UART (UVVM) - echo mode (tx_use_loopback), CTS# = internal RTS#
 sim_basic_loopback           : Simulation of sbi_UART (UVVM) - internal loopback without, with even and with odd parity, parity mismatch
 sim_basic_parity_policy      : Simulation of sbi_UART (UVVM) - policy on a byte with a parity error (RX_PARITY_ERROR), with a full RX FIFO

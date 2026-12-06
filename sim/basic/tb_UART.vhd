@@ -38,6 +38,8 @@
 --                               (tb_UART_<name>_pkg), helpers in
 --                               tb_UART_bfm_pkg, reset pulse before each
 --                               scenario, scenarios reset_values and baud
+-- 2026-12-04  2.1      mrosiere Monitors of it_o and of the isr writes
+--                               (scenario rx_error_ack)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -89,6 +91,9 @@ architecture sim of tb_UART is
   signal   it              : std_logic;
   signal   debug           : uart_debug_t;
 
+  signal   mon             : t_tb_mon  := (cycle => 0, it_cyc => 0, write_cyc => 0);
+  signal   it_r            : std_logic := '0';                       -- it_o at the previous rising edge
+
 begin
 
   clock_generator(clk_i, clk_ena, C_CLK_PERIOD, "TB Clock");
@@ -117,6 +122,30 @@ begin
     ,it_o            => it
     ,debug_o         => debug
     );
+
+  -----------------------------------------------------------------------------
+  -- Monitors : rise of it_o, software write of isr (no write wait state :
+  -- done on the edge with cs, we)
+  -----------------------------------------------------------------------------
+  p_monitor : process (clk_i)
+  begin
+    if rising_edge(clk_i)
+    then
+      mon.cycle <= mon.cycle + 1;
+      it_r      <= it;
+      if it = '1' and it_r = '0'
+      then
+        mon.it_cyc <= mon.cycle;
+      end if;
+      if ((sbi_ini.cs = '1') and
+          (sbi_ini.we = '1') and
+          (sbi_tgt.ready = '1') and
+          (unsigned(sbi_ini.addr) = UART_ISR))
+      then
+        mon.write_cyc <= mon.cycle;
+      end if;
+    end if;
+  end process p_monitor;
 
   sbi_ini.cs    <= sbi_if.cs;
   sbi_ini.addr  <= std_logic_vector(sbi_if.addr);
@@ -150,7 +179,7 @@ begin
       do_reset(clk_i, arst_b_i);
 
       log(ID_LOG_HDR, "TEST " & integer'image(i) & "/" & integer'image(list_length(TESTS_LIST)) & " : " & list_item(TESTS_LIST, i), C_SCOPE);
-      run_test(list_item(TESTS_LIST, i), RX_PARITY_ERROR, clk_i, sbi_if, uart_rx, uart_tx, uart_cts_b, uart_rts_b, it, debug.uart_rx.parity_error);
+      run_test(list_item(TESTS_LIST, i), RX_PARITY_ERROR, clk_i, sbi_if, uart_rx, uart_tx, uart_cts_b, uart_rts_b, it, debug.uart_rx.parity_error, mon);
     end loop;
 
     report_alert_counters(FINAL);
