@@ -252,6 +252,7 @@ begin  -- architecture rtl
         ,INIT          => INIT_isr
         ,MODEL         => "rw1c"
         ,RD_WAIT_STATE => 1
+        ,PRIORITY      => "hw"
         )
       port map
         (clk_i      => clk_i
