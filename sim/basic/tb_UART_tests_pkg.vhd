@@ -15,6 +15,8 @@
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created
 -- 2026-12-04  1.1      mrosiere Scenario rx_error_ack (monitors mon)
+-- 2026-12-07  1.2      mrosiere FIFO depths depth_tx / depth_rx given to the
+--                               scenarios
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -41,6 +43,8 @@ package tb_UART_tests_pkg is
   procedure run_test
     (constant name     : in    string
     ;constant policy   : in    string     -- RX_PARITY_ERROR
+    ;constant depth_tx : in    positive   -- DEPTH_TX
+    ;constant depth_rx : in    positive   -- DEPTH_RX
     ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   rx       : out   std_logic  -- uart_rx_i
@@ -59,6 +63,8 @@ package body tb_UART_tests_pkg is
   procedure run_test
     (constant name     : in    string
     ;constant policy   : in    string     -- RX_PARITY_ERROR
+    ;constant depth_tx : in    positive   -- DEPTH_TX
+    ;constant depth_rx : in    positive   -- DEPTH_RX
     ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   rx       : out   std_logic  -- uart_rx_i
@@ -81,7 +87,7 @@ package body tb_UART_tests_pkg is
       work.tb_UART_rx_drift_pkg.run(clk, sbi_if, rx);
     elsif string_eq(name, "rx_glitch")
     then
-      work.tb_UART_rx_glitch_pkg.run(clk, sbi_if, rx, it);
+      work.tb_UART_rx_glitch_pkg.run(depth_rx, clk, sbi_if, rx, it);
     elsif string_eq(name, "rx_parity")
     then
       work.tb_UART_rx_parity_pkg.run(policy, clk, sbi_if, rx, par_err);
@@ -93,28 +99,28 @@ package body tb_UART_tests_pkg is
       work.tb_UART_loopback_pkg.run(policy, clk, sbi_if, tx, par_err);
     elsif string_eq(name, "tx_flow")
     then
-      work.tb_UART_tx_flow_pkg.run(clk, sbi_if, tx, cts_b);
+      work.tb_UART_tx_flow_pkg.run(depth_tx, clk, sbi_if, tx, cts_b);
     elsif string_eq(name, "rx_overrun")
     then
-      work.tb_UART_rx_overrun_pkg.run(clk, sbi_if, rx, tx, rts_b, it);
+      work.tb_UART_rx_overrun_pkg.run(depth_rx, clk, sbi_if, rx, tx, rts_b, it);
     elsif string_eq(name, "rx_pending")
     then
-      work.tb_UART_rx_pending_pkg.run(clk, sbi_if);
+      work.tb_UART_rx_pending_pkg.run(depth_tx, depth_rx, clk, sbi_if);
     elsif string_eq(name, "rx_errors")
     then
-      work.tb_UART_rx_errors_pkg.run(policy, clk, sbi_if, rx, it, par_err);
+      work.tb_UART_rx_errors_pkg.run(policy, depth_rx, clk, sbi_if, rx, it, par_err);
     elsif string_eq(name, "tx_irq")
     then
-      work.tb_UART_tx_irq_pkg.run(clk, sbi_if, tx, it);
+      work.tb_UART_tx_irq_pkg.run(depth_tx, clk, sbi_if, tx, it);
     elsif string_eq(name, "rts")
     then
-      work.tb_UART_rts_pkg.run(clk, sbi_if, rx, rts_b);
+      work.tb_UART_rts_pkg.run(depth_rx, clk, sbi_if, rx, rts_b);
     elsif string_eq(name, "echo")
     then
-      work.tb_UART_echo_pkg.run(policy, clk, sbi_if, rx, tx, cts_b, rts_b, it);
+      work.tb_UART_echo_pkg.run(policy, depth_tx, depth_rx, clk, sbi_if, rx, tx, cts_b, rts_b, it);
     elsif string_eq(name, "parity_policy")
     then
-      work.tb_UART_parity_policy_pkg.run(policy, clk, sbi_if, rx, rts_b);
+      work.tb_UART_parity_policy_pkg.run(policy, depth_rx, clk, sbi_if, rx, rts_b);
     elsif string_eq(name, "baud")
     then
       work.tb_UART_baud_pkg.run(clk, sbi_if, rx, tx);

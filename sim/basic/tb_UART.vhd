@@ -5,8 +5,8 @@
 -- File       : tb_UART.vhd
 -- Author     : Mathieu Rosiere
 -------------------------------------------------------------------------------
--- Description: UVVM/SBI self-checking testbench of sbi_UART (FIFO depths
---              16, 115200 baud at 50 MHz).
+-- Description: UVVM/SBI self-checking testbench of sbi_UART (115200 baud at
+--              50 MHz).
 --              TESTS_LIST      : scenarios run in sequence, separated by
 --                                ',' (tb_UART_tests_pkg), each one after a
 --                                reset pulse ; "" : build and elaboration
@@ -14,6 +14,9 @@
 --              RX_PARITY_ERROR : generic of the DUT, policy on a byte
 --                                received with a parity error ("keep",
 --                                "drop" or "halt")
+--              DEPTH_TX        : generics of the DUT, depths of the TX
+--              DEPTH_RX          and RX FIFOs (16 : reference
+--                                configuration, 1 : minimum)
 -------------------------------------------------------------------------------
 -- Copyright (c) 2026
 -------------------------------------------------------------------------------
@@ -40,6 +43,8 @@
 --                               scenario, scenarios reset_values and baud
 -- 2026-12-04  2.1      mrosiere Monitors of it_o and of the isr writes
 --                               (scenario rx_error_ack)
+-- 2026-12-07  2.2      mrosiere Generics DEPTH_TX / DEPTH_RX (were the
+--                               constants C_DEPTH_TX / C_DEPTH_RX)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -64,8 +69,10 @@ use     work.tb_UART_tests_pkg.all;
 
 entity tb_UART is
   generic (
-    TESTS_LIST       : string  := ""      -- Scenarios, e.g. "rx,tx"
-   ;RX_PARITY_ERROR  : string  := "keep"  -- "keep", "drop" or "halt"
+    TESTS_LIST       : string   := ""      -- Scenarios, e.g. "rx,tx"
+   ;RX_PARITY_ERROR  : string   := "keep"  -- "keep", "drop" or "halt"
+   ;DEPTH_TX         : positive := 16      -- TX FIFO depth
+   ;DEPTH_RX         : positive := 16      -- RX FIFO depth
   );
 end entity tb_UART;
 
@@ -106,8 +113,8 @@ begin
     (NAME            => "UART"
     ,BAUD_RATE       => C_BAUD_RATE
     ,CLOCK_FREQ      => C_CLOCK_FREQ
-    ,DEPTH_TX        => C_DEPTH_TX
-    ,DEPTH_RX        => C_DEPTH_RX
+    ,DEPTH_TX        => DEPTH_TX
+    ,DEPTH_RX        => DEPTH_RX
     ,RX_PARITY_ERROR => RX_PARITY_ERROR
     )
     port map
@@ -160,7 +167,7 @@ begin
   -----------------------------------------------------------------------------
   p_sequencer : process
   begin
-    log(ID_LOG_HDR, "RX_PARITY_ERROR = " & RX_PARITY_ERROR & ", TESTS_LIST : " & TESTS_LIST, C_SCOPE);
+    log(ID_LOG_HDR, "RX_PARITY_ERROR = " & RX_PARITY_ERROR & ", DEPTH_TX = " & integer'image(DEPTH_TX) & ", DEPTH_RX = " & integer'image(DEPTH_RX) & ", TESTS_LIST : " & TESTS_LIST, C_SCOPE);
 
     -- Every name is checked before the first scenario
     for i in 1 to list_length(TESTS_LIST) loop
@@ -179,7 +186,7 @@ begin
       do_reset(clk_i, arst_b_i);
 
       log(ID_LOG_HDR, "TEST " & integer'image(i) & "/" & integer'image(list_length(TESTS_LIST)) & " : " & list_item(TESTS_LIST, i), C_SCOPE);
-      run_test(list_item(TESTS_LIST, i), RX_PARITY_ERROR, clk_i, sbi_if, uart_rx, uart_tx, uart_cts_b, uart_rts_b, it, debug.uart_rx.parity_error, mon);
+      run_test(list_item(TESTS_LIST, i), RX_PARITY_ERROR, DEPTH_TX, DEPTH_RX, clk_i, sbi_if, uart_rx, uart_tx, uart_cts_b, uart_rts_b, it, debug.uart_rx.parity_error, mon);
     end loop;
 
     report_alert_counters(FINAL);

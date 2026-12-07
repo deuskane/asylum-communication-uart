@@ -17,6 +17,9 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (from tb_uart, test 15)
+-- 2026-12-07  1.1      mrosiere FIFO depths depth_tx / depth_rx (RTS# level
+--                               max(DEPTH_RX-2, 1)), at most one byte in
+--                               the TX FIFO in echo mode
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -44,6 +47,8 @@ package tb_UART_echo_pkg is
   -- without interrupt
   procedure run
     (constant policy   : in    string     -- RX_PARITY_ERROR
+    ;constant depth_tx : in    positive   -- DEPTH_TX
+    ;constant depth_rx : in    positive   -- DEPTH_RX
     ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   rx       : out   std_logic  -- uart_rx_i
@@ -59,6 +64,8 @@ package body tb_UART_echo_pkg is
 
   procedure run
     (constant policy   : in    string     -- RX_PARITY_ERROR
+    ;constant depth_tx : in    positive   -- DEPTH_TX
+    ;constant depth_rx : in    positive   -- DEPTH_RX
     ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   rx       : out   std_logic  -- uart_rx_i
@@ -83,11 +90,11 @@ package body tb_UART_echo_pkg is
     chk(UART_ISR, x"01", "RX not empty never set in echo mode (RX FIFO empty)", clk, sbi_if);
     -- Writes to data : accepted (more than the TX FIFO depth, none blocks),
     -- dropped, not transmitted
-    for i in 0 to C_DEPTH_TX+3 loop
+    for i in 0 to depth_tx+3 loop
       wr(UART_DATA, byte(16#E0#+i), "Write data in echo mode", clk, sbi_if);
     end loop;
     chk_idle(tx, 2 * 12 * C_BIT_PERIOD, "The bytes written to data are not transmitted in echo mode");
-    chk(UART_ISR, x"01", "TX FIFO never full in echo mode", clk, sbi_if);
+    chk(UART_ISR, x"01" or isr_tx(1, depth_tx), "At most one byte in the TX FIFO in echo mode (full at DEPTH_TX = 1)", clk, sbi_if);
     -- Byte with a parity error : echoed (the transmitter computes its own
     -- parity bit) with RX_PARITY_ERROR = "keep" and "halt", not echoed
     -- with "drop". Not stored, event recorded. The good byte sent right
@@ -104,8 +111,8 @@ package body tb_UART_echo_pkg is
       uart_send(x"5A", C_BIT_PERIOD, rx, PARITY_EVEN);
       chk_idle(tx, 2 * 12 * C_BIT_PERIOD, "No echo of 0x5A while RX is halted");
     end if;
-    chk(UART_ISR, x"41", "RX parity error event, RX not empty never set", clk, sbi_if);
-    wr (UART_ISR, x"40", "Clear RX parity error", clk, sbi_if);
+    chk(UART_ISR, x"41" or isr_tx(1, depth_tx), "RX parity error event, RX not empty never set", clk, sbi_if);
+    wr (UART_ISR, x"42", "Clear RX parity error (and the TX FIFO full of the writes)", clk, sbi_if);
     if policy = "halt"
     then
       uart_expect(x"5A", PARITY_EVEN, "Echo of 0x5A after the clear of isr[6] (RX resumes)", tx);
@@ -121,27 +128,31 @@ package body tb_UART_echo_pkg is
     wr(UART_CTRL_TX, CTRL_EN_EVEN or CTRL_LOOPBACK or CTRL_FLOW_CTRL, "Enable CTS in echo mode", clk, sbi_if);
     uart_send(x"C3", C_BIT_PERIOD, rx, PARITY_EVEN);
     uart_expect(x"C3", PARITY_EVEN, "Echo of 0xC3 with the CTS# pin inactive", tx);
-    -- RTS# deasserted (14 bytes in the RX FIFO, received out of echo mode)
-    -- blocks the echo, until a read of data lowers the RX FIFO level
+    -- RTS# deasserted (max(DEPTH_RX-2, 1) bytes in the RX FIFO, received out
+    -- of echo mode) blocks the echo, until a read of data lowers the RX FIFO
+    -- level
     wr(UART_CTRL_TX, x"00", "Disable UART TX (end of echo mode)", clk, sbi_if);
-    for i in 0 to C_DEPTH_RX-3 loop
+    for i in 0 to rts_level(depth_rx)-1 loop
       uart_send(byte(16#20#+i), C_BIT_PERIOD, rx, PARITY_EVEN);
     end loop;
     wr(UART_CTRL_RX, CTRL_EN_EVEN or CTRL_FLOW_CTRL, "Enable RTS", clk, sbi_if);
     wr(UART_CTRL_TX, CTRL_EN_EVEN or CTRL_LOOPBACK or CTRL_FLOW_CTRL, "Enable UART TX in echo mode with CTS", clk, sbi_if);
     wait until rising_edge(clk);
-    chk_bit(rts_b, '1', "RTS# inactive with 14 bytes in the RX FIFO");
+    chk_bit(rts_b, '1', "RTS# inactive with " & integer'image(rts_level(depth_rx)) & " bytes in the RX FIFO");
     uart_send(x"96", C_BIT_PERIOD, rx, PARITY_EVEN);
     chk_idle(tx, 2 * 12 * C_BIT_PERIOD, "No echo of 0x96 while RTS# (CTS#) is inactive");
     -- Writes to data while the echo is blocked : accepted and dropped too
-    for i in 0 to C_DEPTH_TX+3 loop
+    for i in 0 to depth_tx+3 loop
       wr(UART_DATA, byte(16#E0#+i), "Write data while the echo is blocked", clk, sbi_if);
     end loop;
+    -- The last byte written leaves the TX FIFO on the next cycle (full until
+    -- then at DEPTH_TX = 1)
+    cycles(2, clk);
     wr (UART_ISR, x"FF", "Clear isr (polling)", clk, sbi_if);
-    chk(UART_ISR, x"05", "TX FIFO empty (writes dropped), RX FIFO not empty", clk, sbi_if);
-    chk(UART_DATA, x"20", "UART RX 0x20 (RX FIFO level 13)", clk, sbi_if);
+    chk(UART_ISR, x"01" or isr_rx(rts_level(depth_rx), depth_rx), "TX FIFO empty (writes dropped), RX FIFO not empty", clk, sbi_if);
+    chk(UART_DATA, x"20", "UART RX 0x20 (RX FIFO level below the RTS# level)", clk, sbi_if);
     uart_expect(x"96", PARITY_EVEN, "Echo of 0x96 after RTS# (CTS#) activation", tx);
-    for i in 1 to C_DEPTH_RX-3 loop
+    for i in 1 to rts_level(depth_rx)-1 loop
       chk(UART_DATA, byte(16#20#+i), "UART RX 0x" & to_hstring(byte(16#20#+i)) & " received out of echo mode", clk, sbi_if);
     end loop;
     cts_b <= '0';
