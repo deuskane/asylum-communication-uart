@@ -46,6 +46,9 @@
 --                              synchronizers of uart_rx_i and uart_cts_b_i
 --                              are in uart_core : the internal loopbacks
 --                              go through them (2 more clock cycles)
+-- 2026-12-04  1.12    mrosiere isr rw1c with priority "hw" (GIC_core
+--                              isr_set_o) : an event in the cycle of a
+--                              software clear is kept
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -413,7 +416,7 @@ begin  -- architecture rtl
   -- cleared (rx_halt)
   -- GIC_core sets the isr bit of an active source every cycle, and the bit
   -- stays set until software writes 1 to it : no local sticky flag for the
-  -- events. Software polls the FIFO state by clearing the bits 3:0, then
+  -- events. A source active in the cycle of the clear wins (priority "hw"). Software polls the FIFO state by clearing the bits 3:0, then
   -- reading isr (read wait state)
   it_rx_full    <=     sw2hw.data.hw2sw_full ;
   it_rx_empty_b <= not sw2hw.data.hw2sw_empty;
@@ -435,7 +438,7 @@ begin  -- architecture rtl
     itm_o     => it_o            ,
     its_i     => it,
     isr_i     => sw2hw.isr.value ,
-    isr_o     => hw2sw.isr.value ,
+    isr_set_o => hw2sw.isr.value ,
     imr_i     => sw2hw.imr.enable
     );
 

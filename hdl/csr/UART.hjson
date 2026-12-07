@@ -31,6 +31,7 @@
 
         {
             name         : "isr",
+            priority     : "hw",
             address      : "x0",
             desc         : "Interruption Status Register. Each source sets its bit, masked or not (imr only masks it_o), until software writes 1 to it. Polling of the FIFO state : write 1 to clear the bits 3:0, then read isr : the bit of a source still active is set again (1 read wait state : the read right after the clear sees it)",
             swaccess     : "rw1c",

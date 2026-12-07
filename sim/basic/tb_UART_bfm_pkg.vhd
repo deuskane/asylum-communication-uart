@@ -15,6 +15,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (helpers of tb_uart, TESTS_LIST)
+-- 2026-12-04  1.1      mrosiere t_tb_mon (scenario rx_error_ack)
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -52,6 +53,15 @@ package tb_UART_bfm_pkg is
   -- [3] loopback (tx_use_loopback / rx_use_loopback), [4] flow control
   -- (cts_enable / rts_enable)
   constant CTRL_EN         : byte_t := x"01";
+
+  -- Monitors of tb_UART : rising edges since the start of the simulation
+  -- (current count, at the last rise of it_o, at the last software write of
+  -- isr)
+  type t_tb_mon is record
+    cycle            : natural;
+    it_cyc           : natural;
+    write_cyc        : natural;
+  end record t_tb_mon;
   constant CTRL_EN_EVEN    : byte_t := x"03";
   constant CTRL_EN_ODD     : byte_t := x"07";
   constant CTRL_LOOPBACK   : byte_t := x"08";

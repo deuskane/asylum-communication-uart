@@ -411,7 +411,7 @@ Both loopbacks need the two directions: with `UART_TX_ENABLE` or `UART_RX_ENABLE
 
 ### Interrupts
 
-`GIC_core` (`asylum:system:GIC` >= 2.0.0) sets the `isr` bit of an active source every cycle, masked or not, and `it_o = OR(isr and imr)`: `imr` only masks `it_o`. Software clears a bit by writing 1 to it (rw1c).
+`GIC_core` (`asylum:system:GIC` >= 3.0.0) sets the `isr` bit of an active source every cycle, masked or not, and `it_o = OR(isr and imr)`: `imr` only masks `it_o`. Software clears a bit by writing 1 to it (rw1c). A source active in the cycle of the write of 1 has priority over the clear (`rw1c` with `priority: hw`, regtool >= 2.12.0): the bit stays set, so no event is lost.
 
 | Bit | Source | Kind |
 |-----|--------|------|
@@ -548,6 +548,7 @@ Checks counted as the `=> OK` lines of the log, for `RX_PARITY_ERROR` = keep / d
 | `echo` | 87 / 83 / 88 | Echo mode: bytes echoed and not stored, writes to `data` dropped (also while the echo is blocked), byte with a parity error echoed or not, CTS# = internal RTS# (pin ignored), echo blocked while RTS# is inactive, masked sources recorded without interrupt |
 | `parity_policy` | 54 / 53 / 58 | `RX_PARITY_ERROR` with RTS# enabled (keep, drop, or halt with RTS# inactive and resume), overrun of a frame with a parity error while a good byte waits, byte with a parity error received while the RX FIFO is full |
 | `baud` | 5 / 5 / 5 | `baud_tick_cnt_max` written by software (57600 baud, both bytes not 0): a frame sent and a frame received at the new bit period |
+| `rx_error_ack` | 16 / 16 / 16 | Frames with a stop bit at 0 (RX framing error, `isr` bit 5, the only unmasked source: `it_o` gives the edge of the error); a first frame measures the delay from the start bit, then the write of 1 to `isr` bit 5 is swept from 8 cycles before to 4 cycles after the error: an error before the write is cleared, an error in the cycle of the write or after it stays in `isr`; each order is reached at least once |
 | **Total** | **762 / 762 / 779** | |
 
 Scenarios of `tb_uart_core`, checks for the configurations TX and RX (`sim_core_<name>`) / TX only (`sim_core_tx_only`) / RX only (`sim_core_rx_only`) / none (`sim_core_disabled`), `-`: not applicable:
@@ -575,9 +576,9 @@ The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, rece
 |--------|----------|-------------|
 | `default` | `sbi_UART` | HDL fileset + CSR generation (not a simulation) |
 | `sim_basic` | `tb_UART` | Reference configuration (`RX_PARITY_ERROR = "keep"`): build and elaboration only (`TESTS_LIST` empty), base of the scenario targets and of the list runs |
-| `sim_basic_<name>` | `tb_UART` | One target per scenario: `sim_basic_reset_values`, `_rx`, `_rx_drift`, `_rx_glitch`, `_rx_parity`, `_tx`, `_loopback`, `_tx_flow`, `_rx_overrun`, `_rx_pending`, `_rx_errors`, `_tx_irq`, `_rts`, `_echo`, `_parity_policy`, `_baud` (762 checks in all) |
-| `sim_rx_parity_drop` | `tb_UART` | `RX_PARITY_ERROR = "drop"`, every scenario (762 checks) |
-| `sim_rx_parity_halt` | `tb_UART` | `RX_PARITY_ERROR = "halt"`, every scenario (779 checks) |
+| `sim_basic_<name>` | `tb_UART` | One target per scenario: `sim_basic_reset_values`, `_rx`, `_rx_drift`, `_rx_glitch`, `_rx_parity`, `_tx`, `_loopback`, `_tx_flow`, `_rx_overrun`, `_rx_pending`, `_rx_errors`, `_tx_irq`, `_rts`, `_echo`, `_parity_policy`, `_baud`, `_rx_error_ack` (778 checks in all) |
+| `sim_rx_parity_drop` | `tb_UART` | `RX_PARITY_ERROR = "drop"`, every scenario (778 checks) |
+| `sim_rx_parity_halt` | `tb_UART` | `RX_PARITY_ERROR = "halt"`, every scenario (795 checks) |
 | `sim_core` | `tb_uart_core` | Reference configuration of `uart_core` (TX and RX): build and elaboration only |
 | `sim_core_<name>` | `tb_uart_core` | One target per scenario of the reference configuration: `sim_core_tx`, `_rx`, `_loopback`, `_cts`, `_rx_errors`, `_rx_sampling`, `_rx_baud_mismatch` (1140 checks in all) |
 | `sim_core_tx_only` | `tb_uart_core` | `RX_ENABLE = false`: `tx`, `cts`, `rx_disabled` (70 checks) |
@@ -610,7 +611,7 @@ To run a list of scenarios, build the testbench once, then run the list without 
 
 ```bash
 make sim_basic                   # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:uart:3.2.0 --TESTS_LIST=rx,echo,rx --RX_PARITY_ERROR=halt
+fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:uart:3.3.0 --TESTS_LIST=rx,echo,rx --RX_PARITY_ERROR=halt
 ```
 
 or in the build directory of the target, `make run EXTRA_OPTIONS="-gTESTS_LIST=rx,echo -gRX_PARITY_ERROR=keep"`: `EXTRA_OPTIONS` replaces every generic set by the target, repeat the generics of the configuration.
@@ -623,7 +624,7 @@ Outside the CI, GHDL writes a waveform `dut.fst`, and `sbi_UART` writes the dump
 
 | Core | Repository | Purpose |
 |------|------------|---------|
-| `asylum:utils:generators` | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | regtool (register generator) and the CSR building blocks (`csr_reg`, `csr_fifo`); >= 2.10.0 for the read wait state of `isr` |
+| `asylum:utils:generators` | [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) | regtool (register generator) and the CSR building blocks (`csr_reg`, `csr_fifo`); >= 2.12.0 for the priority `hw` of `isr` (and 2.10.0 for its read wait state) |
 | `asylum:component:fifo` | [asylum-component-fifo](https://github.com/deuskane/asylum-component-fifo) | FIFOs of the `data` register |
 | `asylum:system:GIC` | [asylum-system-gic](https://github.com/deuskane/asylum-system-gic) | `GIC_core` (>= 2.0.0: masked sources recorded in `isr`) |
 | `asylum:target:techmap` | [asylum-target-techmap](https://github.com/deuskane/asylum-target-techmap) | `sync2dffrn` synchronizers of `uart_rx_i` and `uart_cts_b_i` (in `uart_core`) |

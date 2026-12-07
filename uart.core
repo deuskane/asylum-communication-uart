@@ -63,9 +63,12 @@ CAPI=2:
 #                               cycles per bit, targets
 #                               sim_core_rx_sampling and
 #                               sim_core_rx_baud_mismatch
+# 2026-12-04  3.3.0    mrosiere isr rw1c with priority "hw" (asylum:system:GIC >= 3.0.0,
+#                               generators >= 2.12.0) : an event in the cycle of the
+#                               write of 1 to isr is kept ; scenario rx_error_ack
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:uart:3.2.0
+name        : asylum:communication:uart:3.3.0
 description : UART TX and RX
 
 #=========================================
@@ -101,9 +104,9 @@ filesets:
     depend :
       - asylum:utils:pkg
       - asylum:component:fifo
-      - ">=asylum:system:GIC:2.0.0"
+      - ">=asylum:system:GIC:3.0.0"
       - asylum:target:techmap
-      - ">=asylum:utils:generators:2.10.0"
+      - ">=asylum:utils:generators:2.12.0"
 
   #---------------------------------------
   sim_basic:
@@ -126,6 +129,7 @@ filesets:
       - sim/basic/tb_UART_echo_pkg.vhd
       - sim/basic/tb_UART_parity_policy_pkg.vhd
       - sim/basic/tb_UART_baud_pkg.vhd
+      - sim/basic/tb_UART_rx_error_ack_pkg.vhd
       - sim/basic/tb_UART_tests_pkg.vhd
       - sim/basic/tb_UART.vhd
     file_type    : vhdlSource-2008
@@ -558,12 +562,21 @@ targets:
       - RX_PARITY_ERROR=keep
 
   #---------------------------------------
+  sim_basic_rx_error_ack:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM) - RX framing error in the cycle of the write of 1 to isr, kept
+    parameters      :
+      - TESTS_LIST=rx_error_ack
+      - RX_PARITY_ERROR=keep
+
+  #---------------------------------------
   sim_rx_parity_drop:
   #---------------------------------------
     << : *sim_basic
     description     : Simulation of sbi_UART (UVVM) - bytes with a parity error dropped (RX_PARITY_ERROR drop), every scenario
     parameters      :
-      - TESTS_LIST=reset_values,rx,rx_drift,rx_glitch,rx_parity,tx,loopback,tx_flow,rx_overrun,rx_pending,rx_errors,tx_irq,rts,echo,parity_policy,baud
+      - TESTS_LIST=reset_values,rx,rx_drift,rx_glitch,rx_parity,tx,loopback,tx_flow,rx_overrun,rx_pending,rx_errors,tx_irq,rts,echo,parity_policy,baud,rx_error_ack
       - RX_PARITY_ERROR=drop
 
   #---------------------------------------
@@ -572,7 +585,7 @@ targets:
     << : *sim_basic
     description     : Simulation of sbi_UART (UVVM) - RX halted after a byte with a parity error (RX_PARITY_ERROR halt), every scenario
     parameters      :
-      - TESTS_LIST=reset_values,rx,rx_drift,rx_glitch,rx_parity,tx,loopback,tx_flow,rx_overrun,rx_pending,rx_errors,tx_irq,rts,echo,parity_policy,baud
+      - TESTS_LIST=reset_values,rx,rx_drift,rx_glitch,rx_parity,tx,loopback,tx_flow,rx_overrun,rx_pending,rx_errors,tx_irq,rts,echo,parity_policy,baud,rx_error_ack
       - RX_PARITY_ERROR=halt
 
   #---------------------------------------
