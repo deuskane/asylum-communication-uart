@@ -20,6 +20,7 @@
 --                               last_parity_error_o
 -- 2026-11-23  1.5      mrosiere Add uart_core
 -- 2026-11-25  1.6      mrosiere Add UART_RX_LATENCY
+-- 2026-12-07  1.7      mrosiere sbi_UART : DEPTH_TX / DEPTH_RX positive, default 1
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -79,8 +80,8 @@ component sbi_UART is
     UART_TX_ENABLE        : boolean := true;
     UART_RX_ENABLE        : boolean := true;
     USER_DEFINE_BAUD_TICK : boolean := true;
-    DEPTH_TX              : natural := 0;
-    DEPTH_RX              : natural := 0;
+    DEPTH_TX              : positive := 1; -- TX FIFO depth (minimum 1)
+    DEPTH_RX              : positive := 1; -- RX FIFO depth (minimum 1)
     -- Byte received with a parity error (parity error event : isr / imr
     -- source 6) : "keep" : stored in the RX FIFO (or echoed), "drop" :
     -- dropped, "halt" : stored (or echoed), then RX halted until software

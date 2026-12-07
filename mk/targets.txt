@@ -38,6 +38,22 @@ sim_core_rx_only             : Simulation of uart_core (UVVM) - RX only (TX_ENAB
 sim_core_rx_sampling         : Simulation of uart_core (UVVM) - each bit sampled in its middle (bit cut shorter and longer than half a bit), 8 to 434 clock cycles per bit
 sim_core_tx                  : Simulation of uart_core (UVVM) - transmission without, with even and with odd parity, cfg_tx_enable_i
 sim_core_tx_only             : Simulation of uart_core (UVVM) - TX only (RX_ENABLE false), predefined outputs of RX
+sim_depth1_baud              : Simulation of sbi_UART (UVVM), FIFO depths 1 - baud rate written by software (57600 baud)
+sim_depth1_echo              : Simulation of sbi_UART (UVVM), FIFO depths 1 - echo mode (tx_use_loopback), CTS# = internal RTS#
+sim_depth1_loopback          : Simulation of sbi_UART (UVVM), FIFO depths 1 - internal loopback without, with even and with odd parity, parity mismatch
+sim_depth1_reset_values      : Simulation of sbi_UART (UVVM), FIFO depths 1 - reset values of the pads and registers, read / write of the registers
+sim_depth1_rts               : Simulation of sbi_UART (UVVM), FIFO depths 1 - RTS# with a full RX FIFO, rts_enable
+sim_depth1_rx                : Simulation of sbi_UART (UVVM), FIFO depths 1 - reception without parity, every pattern
+sim_depth1_rx_drift          : Simulation of sbi_UART (UVVM), FIFO depths 1 - reception with a bit period +3 % and -3 %
+sim_depth1_rx_error_ack      : Simulation of sbi_UART (UVVM), FIFO depths 1 - RX framing error in the cycle of the write of 1 to isr, kept
+sim_depth1_rx_errors         : Simulation of sbi_UART (UVVM), FIFO depths 1 - framing error, break and parity error events and interrupts
+sim_depth1_rx_glitch         : Simulation of sbi_UART (UVVM), FIFO depths 1 - glitch shorter than half a bit, RX FIFO not empty interrupt, isr records the masked sources
+sim_depth1_rx_overrun        : Simulation of sbi_UART (UVVM), FIFO depths 1 - blocking read, RTS# threshold, RX overrun event and interrupt
+sim_depth1_rx_parity         : Simulation of sbi_UART (UVVM), FIFO depths 1 - reception with even and odd parity, good and corrupted parity bit
+sim_depth1_rx_pending        : Simulation of sbi_UART (UVVM), FIFO depths 1 - read of data during a frame lets the byte waiting in the receiver in, no overrun
+sim_depth1_tx                : Simulation of sbi_UART (UVVM), FIFO depths 1 - transmission without, with even and with odd parity, back to back frames
+sim_depth1_tx_flow           : Simulation of sbi_UART (UVVM), FIFO depths 1 - TX disabled and CTS# inactive keep the TX bytes, CTS# ignored while cts_enable = 0
+sim_depth1_tx_irq            : Simulation of sbi_UART (UVVM), FIFO depths 1 - isr polling of the TX FIFO state, TX FIFO empty interrupt
 sim_rx_parity_drop           : Simulation of sbi_UART (UVVM) - bytes with a parity error dropped (RX_PARITY_ERROR drop), every scenario
 sim_rx_parity_halt           : Simulation of sbi_UART (UVVM) - RX halted after a byte with a parity error (RX_PARITY_ERROR halt), every scenario
 syn_core                     : Synthesis (Artix-7, sky130) of uart_core_wrapper, TX and RX

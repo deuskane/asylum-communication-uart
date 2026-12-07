@@ -20,6 +20,7 @@
 -- 2026-10-20  1.0      mrosiere Created
 -- 2026-10-24  1.1      mrosiere Was sbi_UART_synth_top, library asylum
 -- 2026-11-16  1.2      mrosiere Add RX_PARITY_ERROR
+-- 2026-12-07  1.3      mrosiere DEPTH_TX / DEPTH_RX : positive, default 1
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -36,8 +37,8 @@ entity sbi_UART_wrapper is
     UART_TX_ENABLE        : boolean := true;
     UART_RX_ENABLE        : boolean := true;
     USER_DEFINE_BAUD_TICK : boolean := true;
-    DEPTH_TX              : natural := 0;
-    DEPTH_RX              : natural := 0;
+    DEPTH_TX              : positive := 1; -- minimum 1
+    DEPTH_RX              : positive := 1; -- minimum 1
     RX_PARITY_ERROR       : string  := "keep" -- "keep" / "drop" / "halt"
   );
   port (

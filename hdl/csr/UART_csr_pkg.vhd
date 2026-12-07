@@ -189,8 +189,8 @@ package UART_csr_pkg is
       MODULE_NAME           : string := "" -- Name of the module ("UART" if empty)
      ;USER_DEFINE_BAUD_TICK : boolean -- Parameters to use the enable the User define Baud Tick
      ;BAUD_TICK_CNT_MAX     : std_logic_vector(15 downto 0) -- Default value for Baud Tick Timer
-     ;DEPTH_TX              : natural -- Depth of FIFO TX (SW2HW)
-     ;DEPTH_RX              : natural -- Depth of FIFO RX (HW2SW)
+     ;DEPTH_TX              : positive -- Depth of FIFO TX (SW2HW), minimum 1
+     ;DEPTH_RX              : positive -- Depth of FIFO RX (HW2SW), minimum 1
     );
     port (
       -- Clock and Reset

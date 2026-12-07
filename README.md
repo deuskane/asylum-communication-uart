@@ -69,8 +69,8 @@ The transmitter and the receiver have AXI-Stream-like valid/ready interfaces, th
 - Frame: 1 start bit, 8 data bits LSB first, optional parity bit (even or odd), 1 stop bit
 - Baud rate `f_clk / (baud_tick_cnt_max + 1)`: reset value from the generics `CLOCK_FREQ` / `BAUD_RATE`, software-writable 16-bit divider (`USER_DEFINE_BAUD_TICK`); the receiver samples each bit in its middle and needs at least 8 clock cycles per bit
 - Separate TX and RX enables, each one the reset of its path; bytes written while TX is disabled stay in the TX FIFO
-- Configurable FIFO depths (`DEPTH_TX`, `DEPTH_RX`, 0 = no FIFO), blocking read / write of `data`
-- Hardware flow control: CTS# gates the transmitter, RTS# deasserted at `DEPTH_RX - 2` bytes in the RX FIFO
+- Configurable FIFO depths (`DEPTH_TX`, `DEPTH_RX`, minimum 1, default 1), blocking read / write of `data`
+- Hardware flow control: CTS# gates the transmitter, RTS# deasserted at `max(DEPTH_RX - 2, 1)` bytes in the RX FIFO
 - RX checks: false start bit (glitch) rejected, parity error, framing error (stop bit at 0), break, overrun (the pending byte is kept)
 - Policy on a byte with a parity error (`RX_PARITY_ERROR`): keep it, drop it, or keep it and halt RX until software has seen it
 - Serial loopback (TX to RX) and echo mode (received bytes sent back), for self-test
@@ -149,7 +149,7 @@ Top-level entity: **`sbi_UART`** ([hdl/sbi_uart.vhd](hdl/sbi_uart.vhd)), compone
 | `uart_tx_o` | out | std_logic | Serial data output, idle high |
 | `uart_rx_i` | in | std_logic | Serial data input, idle high; synchronized in the IP (`sync2dffrn`, idle level kept during reset) |
 | `uart_cts_b_i` | in | std_logic | Clear To Send, active low; synchronized in the IP, used when `ctrl_tx.cts_enable = 1` |
-| `uart_rts_b_o` | out | std_logic | Request To Send, active low, registered (reset value `'0'`): `'0'` when `ctrl_rx.rts_enable = 0`, else `'1'` when the RX FIFO holds `max(DEPTH_RX - 2, 1)` bytes or more (`DEPTH_RX = 0`: while a received byte is pending) or while RX is halted (`RX_PARITY_ERROR = "halt"`) |
+| `uart_rts_b_o` | out | std_logic | Request To Send, active low, registered (reset value `'0'`): `'0'` when `ctrl_rx.rts_enable = 0`, else `'1'` when the RX FIFO holds `max(DEPTH_RX - 2, 1)` bytes or more or while RX is halted (`RX_PARITY_ERROR = "halt"`) |
 
 The asynchronous inputs are synchronized inside the IP: connect them directly to the pads.
 
@@ -303,8 +303,8 @@ Generics of `sbi_UART`:
 | `UART_TX_ENABLE` | boolean | `true` | `false`: no transmitter (`uart_tx_o = '1'`, writes to `data` accepted and dropped) |
 | `UART_RX_ENABLE` | boolean | `true` | `false`: no receiver (RX FIFO never written, `uart_rts_b_o = '0'`) |
 | `USER_DEFINE_BAUD_TICK` | boolean | `true` | `true`: `baud_tick_cnt_max_lsb` / `_msb` are software-writable; `false`: the divider is fixed to `CLOCK_FREQ / BAUD_RATE - 1` |
-| `DEPTH_TX` | natural | `0` | Depth of the TX FIFO (0 = no FIFO) |
-| `DEPTH_RX` | natural | `0` | Depth of the RX FIFO (0 = no FIFO) |
+| `DEPTH_TX` | positive | `1` | Depth of the TX FIFO, minimum 1 (0 fails at elaboration) |
+| `DEPTH_RX` | positive | `1` | Depth of the RX FIFO, minimum 1 (0 fails at elaboration) |
 | `RX_PARITY_ERROR` | string | `"keep"` | Byte received with a parity error: `"keep"` stored in the RX FIFO, `"drop"` dropped, `"halt"` stored then RX halted until `isr` bit 6 is cleared (see [Parity error policy](#parity-error-policy)); any other value fails at elaboration |
 | `FILENAME_TX` / `FILENAME_RX` | string | `"dump_uart_tx.txt"` / `"dump_uart_rx.txt"` | Simulation only: raw dump of the sent / received bytes, annotated copy in `<FILENAME>.dbg` |
 
@@ -316,17 +316,17 @@ Figures of the `syn_*` targets (`make nonreg_syn`, see [Targets](#targets)): [sy
 
 | Configuration | LUT¹ | LUTRAM¹ | FF¹ | CARRY4¹ | MUXF7/F8¹ | BRAM¹ | DSP¹ | Area² (µm²) | kGE³ |
 |---|---|---|---|---|---|---|---|---|---|
-| `syn_default` (default generics, no FIFO) | 225 | 0 | 146 | 12 | 42 | 0 | 0 | 6870.34 | 1.830 |
-| `syn_fifo16` (FIFOs 16 / 16, as `tb_UART`) | 250 | 16 | 171 | 22 | 53 | 0 | 0 | 17799.57 | 4.742 |
-| `syn_tx_only` (no receiver, TX FIFO 4) | 134 | 8 | 91 | 6 | 16 | 0 | 0 | 5142.43 | 1.370 |
-| `syn_rx_only` (no transmitter, RX FIFO 4) | 141 | 8 | 113 | 11 | 24 | 0 | 0 | 6532.52 | 1.740 |
-| `syn_fixed_baud` (no FIFO, fixed divider) | 196 | 0 | 130 | 8 | 9 | 0 | 0 | 5620.39 | 1.497 |
-| `syn_parity_drop` (no FIFO, `RX_PARITY_ERROR = "drop"`) | 228 | 0 | 147 | 12 | 44 | 0 | 0 | 6924.14 | 1.845 |
-| `syn_parity_halt` (no FIFO, `RX_PARITY_ERROR = "halt"`) | 228 | 0 | 146 | 12 | 49 | 0 | 0 | 6899.12 | 1.838 |
+| `syn_default` (default generics, FIFOs 1 / 1) | 228 | 0 | 167 | 12 | 42 | 0 | 0 | 7608.55 | 2.027 |
+| `syn_fifo16` (FIFOs 16 / 16, as `tb_UART`) | 250 | 16 | 171 | 22 | 53 | 0 | 0 | 17820.80 | 4.748 |
+| `syn_tx_only` (no receiver, TX FIFO 4) | 134 | 8 | 92 | 6 | 16 | 0 | 0 | 5236.27 | 1.395 |
+| `syn_rx_only` (no transmitter, RX FIFO 4) | 145 | 8 | 115 | 11 | 24 | 0 | 0 | 6657.64 | 1.774 |
+| `syn_fixed_baud` (FIFOs 1 / 1, fixed divider) | 195 | 0 | 151 | 8 | 9 | 0 | 0 | 6349.84 | 1.692 |
+| `syn_parity_drop` (FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"`) | 228 | 0 | 168 | 12 | 41 | 0 | 0 | 7647.33 | 2.037 |
+| `syn_parity_halt` (FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"`) | 230 | 0 | 167 | 12 | 41 | 0 | 0 | 7623.56 | 2.031 |
 | `syn_core` (`uart_core`, TX and RX) | 161 | 0 | 103 | 12 | 39 | 0 | 0 | 4849.65 | 1.292 |
 | `syn_core_tx_only` (`uart_core`, TX only) | 79 | 0 | 42 | 4 | 16 | 0 | 0 | 1845.52 | 0.492 |
 
-¹ Xilinx Artix-7 (LUT6), Yosys 0.33 `synth_xilinx -flatten -noiopad -noclkbuf`, before place and route: every cell of the netlist is counted, Vivado may differ. Identical cells are merged as a vendor tool does (`opt_merge -share_all`): the inverters of an active-low reset net become one (the resets of the TX and RX paths, `arst_b_i and cfg_<dir>_enable_i` in `uart_core`, are reset nets too); every remaining cell is counted, an `INV` as a `LUT1` (32 of the 225 LUTs of `syn_default`, 33 of the 161 of `syn_core`). The FIFO storage is in LUTRAM (`RAM32M`), not in BRAM.
+¹ Xilinx Artix-7 (LUT6), Yosys 0.33 `synth_xilinx -flatten -noiopad -noclkbuf`, before place and route: every cell of the netlist is counted, Vivado may differ. Identical cells are merged as a vendor tool does (`opt_merge -share_all`): the inverters of an active-low reset net become one (the resets of the TX and RX paths, `arst_b_i and cfg_<dir>_enable_i` in `uart_core`, are reset nets too); every remaining cell is counted, an `INV` as a `LUT1` (33 of the 228 LUTs of `syn_default`, 33 of the 161 of `syn_core`). The FIFO storage is in LUTRAM (`RAM32M`), not in BRAM; a FIFO of depth 1 is in flip-flops.
 
 ² SkyWater sky130 `sky130_fd_sc_hd`, typical corner (tt, 25 °C, 1.80 V), Yosys 0.33 `synth` + `dfflibmap` + `abc -liberty`: standard-cell area only, no timing constraint, no buffering, clock tree or placement; the FIFO storage becomes flip-flops (no SRAM macro).
 
@@ -378,7 +378,7 @@ The receiver needs **at least 8 clock cycles per bit** (`baud_tick_cnt_max >= 7`
 
 ### Transmitter
 
-A byte is taken from the TX FIFO only when it is loaded in the shift register: transmitter enabled, idle and CTS# low. While TX is disabled or CTS# is high, the bytes stay in the TX FIFO (with `DEPTH_TX = 0`, a write to `data` waits until the transmitter takes the byte). With `ctrl_tx.cts_enable = 0` CTS# is ignored. The frame `start + 8 data bits LSB first + [parity] + stop` is shifted out, one bit per `baud_tick`; back-to-back bytes give back-to-back frames.
+A byte is taken from the TX FIFO only when it is loaded in the shift register: transmitter enabled, idle and CTS# low. While TX is disabled or CTS# is high, the bytes stay in the TX FIFO: up to `DEPTH_TX` writes complete, the next one waits until the transmitter takes a byte (see [Never stall the bus](#never-stall-the-bus)). With `ctrl_tx.cts_enable = 0` CTS# is ignored. The frame `start + 8 data bits LSB first + [parity] + stop` is shifted out, one bit per `baud_tick`; back-to-back bytes give back-to-back frames.
 
 ### Receiver FSM
 
@@ -407,7 +407,7 @@ Both loopbacks need the two directions: with `UART_TX_ENABLE` or `UART_RX_ENABLE
 
 - `ctrl_rx.rx_use_loopback = 1`: serial loopback, the receiver input is `uart_tx`.
 - `ctrl_tx.tx_use_loopback = 1`: echo mode, the received bytes go straight to the transmitter (a byte with a parity error is echoed, or dropped with `"drop"`); no byte reaches the RX FIFO and the writes to `data` are accepted and dropped. With `cts_enable = 1`, CTS# is the internal RTS# (the `uart_cts_b_i` pin is ignored).
-- `ctrl_rx.rts_enable = 1`: RTS# goes high when the RX FIFO holds `DEPTH_RX - 2` bytes or more (at least 1): the remote transmitter can still send 2 bytes, plus 1 waiting in the receiver, without overrun. `csr_fifo` exports neither its level nor its pop: `sbi_UART` counts the pushes (receiver handshake) and the pops (a read of `data` that completes, one per read even for a blocking read lasting several cycles). RTS# comes from a flip-flop.
+- `ctrl_rx.rts_enable = 1`: RTS# goes high when the RX FIFO holds `max(DEPTH_RX - 2, 1)` bytes or more: the remote transmitter can still send 2 bytes (`DEPTH_RX - 1` below 4: 0, 1 and 2 bytes at `DEPTH_RX` = 1, 2 and 3), plus 1 waiting in the receiver, without overrun. `csr_fifo` exports neither its level nor its pop: `sbi_UART` counts the pushes (receiver handshake) and the pops (a read of `data` that completes, one per read even for a blocking read lasting several cycles). RTS# comes from a flip-flop.
 
 ### Interrupts
 
@@ -415,14 +415,16 @@ Both loopbacks need the two directions: with `UART_TX_ENABLE` or `UART_RX_ENABLE
 
 | Bit | Source | Kind |
 |-----|--------|------|
-| 0 | TX FIFO empty (`DEPTH_TX = 0`: the transmitter can take a byte) | level |
-| 1 | TX FIFO full (`DEPTH_TX = 0`: the transmitter cannot take a byte) | level |
-| 2 | RX FIFO not empty (`DEPTH_RX = 0`: a byte is pending) | level |
-| 3 | RX FIFO full (`DEPTH_RX = 0`: a byte is pending) | level |
+| 0 | TX FIFO empty | level |
+| 1 | TX FIFO full: a write of `data` would block | level |
+| 2 | RX FIFO not empty | level |
+| 3 | RX FIFO full | level |
 | 4 | RX overrun: a received byte was dropped | event |
 | 5 | RX framing error: stop bit at 0 | event |
 | 6 | RX parity error (with `"halt"`: halts RX until cleared) | event |
 | 7 | RX break: every bit of a frame at 0 | event |
+
+With a FIFO of depth 1, one byte makes it full: TX FIFO full is then the complement of TX FIFO empty, and RX FIFO full equals RX FIFO not empty.
 
 A level bit cleared while its source is active is set again on the next cycle; an event stays set until software writes 1 to it. TX FIFO empty rises when the last byte of the TX FIFO is loaded into the transmitter, while it is still being sent: an interrupt-driven driver writes its next bytes, and masks bit 0 when it has nothing more to send.
 
@@ -447,7 +449,7 @@ Seven 8-bit registers (3 address bits): `isr` (0x0), `imr` (0x1), `data` (0x2), 
 
 ### Never stall the bus
 
-`data` is blocking: a read of an empty RX FIFO or a write to a full TX FIFO holds the bus (and the CPU) until the UART moves. Poll `isr` instead (write 1 to bits 3:0, then read `isr`): read `data` only when bit 2 (RX FIFO not empty) is set, write it only when bit 1 (TX FIFO full) is clear. With `RX_PARITY_ERROR = "halt"` this is mandatory while RX is halted.
+`data` is blocking: a read of an empty RX FIFO or a write to a full TX FIFO holds the bus (and the CPU) until the UART moves. A write completes at once while the TX FIFO has room, even with TX disabled or CTS# inactive; with `DEPTH_TX` bytes waiting, the next write waits until the transmitter takes a byte: while TX is disabled, it never completes (and the bus cannot enable TX). Poll `isr` instead (write 1 to bits 3:0, then read `isr`): read `data` only when bit 2 (RX FIFO not empty) is set, write it only when bit 1 (TX FIFO full) is clear. With `RX_PARITY_ERROR = "halt"` this is mandatory while RX is halted.
 
 ### Example: polled serial port
 
@@ -521,35 +523,35 @@ The receive errors are the bits `UART_RX_ERRORS` of `isr`: read them, then write
 
 | File | DUT | Description |
 |------|-----|-------------|
-| [sim/basic/tb_UART.vhd](sim/basic/tb_UART.vhd) | `sbi_UART` | Self-checking UVVM testbench with the SBI VIP, 50 MHz, 115200 baud, `DEPTH_TX = DEPTH_RX = 16`, generics `TESTS_LIST` (scenarios, see below) and `RX_PARITY_ERROR` (of the DUT). A UART BFM drives `uart_rx_i` (bit period, parity, corrupted parity bit, stop bit level) and a monitor checks every bit of the frames on `uart_tx_o`. Scenarios in `tb_UART_<name>_pkg` (one package per scenario), names and dispatch in [tb_UART_tests_pkg](sim/basic/tb_UART_tests_pkg.vhd), helpers (register accesses, UART BFM and monitor, reset pulse) in [tb_UART_bfm_pkg](sim/basic/tb_UART_bfm_pkg.vhd) |
+| [sim/basic/tb_UART.vhd](sim/basic/tb_UART.vhd) | `sbi_UART` | Self-checking UVVM testbench with the SBI VIP, 50 MHz, 115200 baud, generics `TESTS_LIST` (scenarios, see below), `RX_PARITY_ERROR` and `DEPTH_TX` / `DEPTH_RX` (of the DUT, default 16; 1 in the `sim_depth1_*` targets). The scenarios take the FIFO depths from the generics (loops, RTS# level, `isr` FIFO bits). A UART BFM drives `uart_rx_i` (bit period, parity, corrupted parity bit, stop bit level) and a monitor checks every bit of the frames on `uart_tx_o`. Scenarios in `tb_UART_<name>_pkg` (one package per scenario), names and dispatch in [tb_UART_tests_pkg](sim/basic/tb_UART_tests_pkg.vhd), helpers (register accesses, UART BFM and monitor, reset pulse) in [tb_UART_bfm_pkg](sim/basic/tb_UART_bfm_pkg.vhd) |
 | [sim/core/tb_uart_core.vhd](sim/core/tb_uart_core.vhd) | `uart_core` | Self-checking UVVM testbench with the UVVM UART BFM (frames sent on `uart_rx_i`, parity and stop bit errors injected; frames checked on `uart_tx_o`), 50 MHz, 8 to 434 clock cycles per bit, frames with one bit cut to find the sampling point, generics `TESTS_LIST`, `TX_ENABLE` and `RX_ENABLE` (of the DUT). The scenarios drive the inputs and read the outputs of the DUT as two records (`tb_req`, `tb_rsp`, inputs changed on the falling edge, except the asynchronous frames of `rx`), `uart_rx_i` looped back to `uart_tx_o` on request; the testbench counts the pulses of each `err_*_o`. Scenarios in `tb_uart_core_<name>_pkg`, names, dispatch and the directions each one needs (else `TB_ERROR`) in [tb_uart_core_tests_pkg](sim/core/tb_uart_core_tests_pkg.vhd), helpers in [tb_uart_core_bfm_pkg](sim/core/tb_uart_core_bfm_pkg.vhd) |
 
 ### Scenarios (`TESTS_LIST`)
 
 The scenarios are chosen at run time with the generic `TESTS_LIST`: names separated by `,` without space (`rx,tx,rx`), a name may be repeated. The sequencer first checks every name (an unknown name is a `TB_ERROR` before any scenario runs), then for each scenario drives a reset pulse with the bus inactive and the lines idle, logs `TEST <i>/<N> : <name>` and runs it: each scenario starts from reset and configures the DUT itself. The empty list (default) only compiles and elaborates the testbench. The list is parsed with `list_length` / `list_item` / `list_contains` of `asylum.string_pkg` (`asylum:utils:pkg` >= 1.10.0).
 
-Checks counted as the `=> OK` lines of the log, for `RX_PARITY_ERROR` = keep / drop / halt:
+Checks counted as the `=> OK` lines of the log, for `RX_PARITY_ERROR` = keep / drop / halt (FIFO depths 16), and for the FIFO depths 1 (`RX_PARITY_ERROR` = keep, `-`: not applicable):
 
 | Name | Checks | Description |
 |------|--------|-------------|
-| `reset_values` | 14 / 14 / 14 | Reset values of the pads (`uart_tx_o` idle, RTS# active, `it_o`) and of the registers (`isr` = TX FIFO empty only, `baud_tick_cnt_max` = `CLOCK_FREQ / BAUD_RATE - 1`), read / write of `imr`, `ctrl_tx`, `ctrl_rx`, `baud_tick_cnt_max` |
-| `rx` | 17 / 17 / 17 | Reception without parity: one byte read after the frame, then 8 patterns, parity error flag at 0 |
-| `rx_drift` | 2 / 2 / 2 | Reception with a bit period 3 % longer, then 3 % shorter |
-| `rx_glitch` | 10 / 10 / 10 | A byte received while masked is recorded in `isr` without interrupt; a glitch of 1/4 bit is not a start bit; RX FIFO not empty interrupt on the next byte, cleared by `imr` and `isr` |
-| `rx_parity` | 50 / 54 / 58 | Even then odd parity: 8 patterns, corrupted parity bits (flag, byte kept, dropped, or read then RX resumed), back to no parity |
-| `tx` | 143 / 143 / 143 | Transmission without, with even and with odd parity: 8 patterns, every bit of the frame, back-to-back frames |
-| `loopback` | 181 / 183 / 185 | Serial loopback without, with even and with odd parity, then TX even / RX odd: parity error |
-| `tx_flow` | 18 / 18 / 18 | A byte written while TX is disabled waits in the TX FIFO; CTS# ignored while `cts_enable = 0`; bytes written while CTS# is inactive sent after its activation |
-| `rx_overrun` | 45 / 45 / 45 | A blocking read of `data` counts as one read; RTS# deasserted at 14 bytes; overrun of the 18th byte (event, interrupt), the 17 first bytes read back |
-| `rx_pending` | 20 / 20 / 20 | Serial loopback, RX FIFO full and one byte waiting in the receiver: a read during the next frame lets it in, no overrun, no duplicate, order kept |
-| `rx_errors` | 20 / 19 / 20 | Framing error (byte delivered), break (one 0x00 byte, then wait for the line at 1), parity error event and interrupt, no event with a good parity |
-| `tx_irq` | 75 / 75 / 75 | Polling of the TX FIFO state in `isr` (empty, neither, full, read right after the clear), TX FIFO empty interrupt when the last byte leaves the TX FIFO, kept by a clear, dropped by `imr` |
-| `rts` | 21 / 21 / 21 | RTS# inactive with a full RX FIFO, forced active by `rts_enable = 0`, active again once the RX FIFO is read |
-| `echo` | 87 / 83 / 88 | Echo mode: bytes echoed and not stored, writes to `data` dropped (also while the echo is blocked), byte with a parity error echoed or not, CTS# = internal RTS# (pin ignored), echo blocked while RTS# is inactive, masked sources recorded without interrupt |
-| `parity_policy` | 54 / 53 / 58 | `RX_PARITY_ERROR` with RTS# enabled (keep, drop, or halt with RTS# inactive and resume), overrun of a frame with a parity error while a good byte waits, byte with a parity error received while the RX FIFO is full |
-| `baud` | 5 / 5 / 5 | `baud_tick_cnt_max` written by software (57600 baud, both bytes not 0): a frame sent and a frame received at the new bit period |
-| `rx_error_ack` | 16 / 16 / 16 | Frames with a stop bit at 0 (RX framing error, `isr` bit 5, the only unmasked source: `it_o` gives the edge of the error); a first frame measures the delay from the start bit, then the write of 1 to `isr` bit 5 is swept from 8 cycles before to 4 cycles after the error: an error before the write is cleared, an error in the cycle of the write or after it stays in `isr`; each order is reached at least once |
-| **Total** | **762 / 762 / 779** | |
+| `reset_values` | 14 / 14 / 14 / 14 | Reset values of the pads (`uart_tx_o` idle, RTS# active, `it_o`) and of the registers (`isr` = TX FIFO empty only, `baud_tick_cnt_max` = `CLOCK_FREQ / BAUD_RATE - 1`), read / write of `imr`, `ctrl_tx`, `ctrl_rx`, `baud_tick_cnt_max` |
+| `rx` | 17 / 17 / 17 / 17 | Reception without parity: one byte read after the frame, then 8 patterns, parity error flag at 0 |
+| `rx_drift` | 2 / 2 / 2 / 2 | Reception with a bit period 3 % longer, then 3 % shorter |
+| `rx_glitch` | 10 / 10 / 10 / 10 | A byte received while masked is recorded in `isr` without interrupt (RX FIFO not empty, and full at depth 1); a glitch of 1/4 bit is not a start bit; RX FIFO not empty interrupt on the next byte, cleared by `imr` and `isr` |
+| `rx_parity` | 50 / 54 / 58 / 50 | Even then odd parity: 8 patterns, corrupted parity bits (flag, byte kept, dropped, or read then RX resumed), back to no parity |
+| `tx` | 143 / 143 / 143 / 143 | Transmission without, with even and with odd parity: 8 patterns, every bit of the frame, back-to-back frames |
+| `loopback` | 181 / 183 / 185 / 181 | Serial loopback without, with even and with odd parity, then TX even / RX odd: parity error |
+| `tx_flow` | 18 / 18 / 18 / 14 | A byte written while TX is disabled waits in the TX FIFO (the write completes); CTS# ignored while `cts_enable = 0`; bytes written while CTS# is inactive (2, 1 at depth 1) sent after its activation |
+| `rx_overrun` | 45 / 45 / 45 / 15 | A blocking read of `data` counts as one read; RTS# deasserted at `max(DEPTH_RX - 2, 1)` bytes (14, 1 at depth 1); overrun of byte `DEPTH_RX + 2` (the 18th, the 3rd at depth 1: one byte in the RX FIFO, one waiting in the receiver) (event, interrupt), the `DEPTH_RX + 1` first bytes read back |
+| `rx_pending` | 20 / 20 / 20 / 5 | Serial loopback (`DEPTH_TX = DEPTH_RX`), RX FIFO full and one byte waiting in the receiver: a read during the next frame lets it in, no overrun, no duplicate, order kept |
+| `rx_errors` | 20 / 19 / 20 / 20 | Framing error (byte delivered), break (one 0x00 byte, then wait for the line at 1), parity error event and interrupt, no event with a good parity |
+| `tx_irq` | 75 / 75 / 75 / 14 | Polling of the TX FIFO state in `isr` (empty, one byte: neither, or full at depth 1, full, read right after the clear); with TX disabled, the writes complete until the TX FIFO is full; TX FIFO empty interrupt when the last byte leaves the TX FIFO (right after the enable of TX at depth 1), kept by a clear, dropped by `imr` |
+| `rts` | 21 / 21 / 21 / 6 | RTS# active with an empty RX FIFO, inactive with a full RX FIFO (1 byte at depth 1), forced active by `rts_enable = 0`, active again once the RX FIFO is read |
+| `echo` | 87 / 83 / 88 / 74 | Echo mode: bytes echoed and not stored, writes to `data` dropped (at most one byte in the TX FIFO: full at depth 1; also while the echo is blocked), byte with a parity error echoed or not, CTS# = internal RTS# (pin ignored), echo blocked while RTS# is inactive, masked sources recorded without interrupt |
+| `parity_policy` | 54 / 53 / 58 / - | Needs `DEPTH_RX >= 7` (else `TB_ERROR`). `RX_PARITY_ERROR` with RTS# enabled (keep, drop, or halt with RTS# inactive and resume), overrun of a frame with a parity error while a good byte waits, byte with a parity error received while the RX FIFO is full |
+| `baud` | 5 / 5 / 5 / 5 | `baud_tick_cnt_max` written by software (57600 baud, both bytes not 0): a frame sent and a frame received at the new bit period |
+| `rx_error_ack` | 16 / 16 / 16 / 16 | Frames with a stop bit at 0 (RX framing error, `isr` bit 5, the only unmasked source: `it_o` gives the edge of the error); a first frame measures the delay from the start bit, then the write of 1 to `isr` bit 5 is swept from 8 cycles before to 4 cycles after the error: an error before the write is cleared, an error in the cycle of the write or after it stays in `isr`; each order is reached at least once |
+| **Total** | **778 / 778 / 795 / 586** | |
 
 Scenarios of `tb_uart_core`, checks for the configurations TX and RX (`sim_core_<name>`) / TX only (`sim_core_tx_only`) / RX only (`sim_core_rx_only`) / none (`sim_core_disabled`), `-`: not applicable:
 
@@ -568,7 +570,7 @@ Scenarios of `tb_uart_core`, checks for the configurations TX and RX (`sim_core_
 
 `tb_uart_core` was validated with 24 RTL mutants of `uart_core` (removed direction driving its outputs, baud rate generators swapped, RX parity from the TX configuration and back, enables ignored, error outputs swapped, CTS# ignored, RX generator free running, synchronizers), each scenario run alone in every configuration where it applies: 21 are killed; the 3 others are equivalent in simulation (RX synchronizer bypassed, CTS# synchronizer bypassed: 2 clock cycles less of latency; RX synchronized without the inversion: line seen at `'0'` during the reset and 2 cycles after, while the testbench holds the receiver in reset with `cfg_rx_enable_i = 0`). 7 mutants of the sampling point (no compensation as before 3.2.0: 4 cycles late; 2 and 1 cycles late; 1 and 2 cycles early; each bit sampled 4 cycles after its start; sampled at its end, on `baud_tick`) are each killed by `rx_sampling` and by `rx_baud_mismatch`; only the last two are also killed by the scenarios written before 3.2.0.
 
-The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, receiver, baud rate generator, `sbi_UART`, register map), each run scenario by scenario in the three configurations: 40 are killed; the 2 others do not change the function (receiver synchronizer bypassed, now in `uart_core`; first RX sample one clock cycle earlier); rerun on `sbi_UART` built on `uart_core` with its synchronizers, every mutant is killed by the same scenarios. Not simulated: `DEPTH_TX` / `DEPTH_RX` = 0, `UART_TX_ENABLE` / `UART_RX_ENABLE` = false and `USER_DEFINE_BAUD_TICK` = false (checked by the `lint_ghdl_synth_*` and `syn_*` targets only; the constant outputs of a removed direction are simulated in `tb_uart_core`).
+The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, receiver, baud rate generator, `sbi_UART`, register map), each run scenario by scenario in the three configurations: 40 are killed; the 2 others do not change the function (receiver synchronizer bypassed, now in `uart_core`; first RX sample one clock cycle earlier); rerun on `sbi_UART` built on `uart_core` with its synchronizers, every mutant is killed by the same scenarios. The configuration with the FIFO depths 1 was validated with 4 mutants that no `sim_basic_*` target kills: RTS# level with a floor of 2 (`max(DEPTH_RX - 2, 2)`, RTS# never inactive at depth 1) and without floor (`DEPTH_RX - 2`, RTS# always inactive), each killed by `sim_depth1_rts`, `_rx_overrun` and `_echo`; and two mutants of the depth-1 flags of `fifo_sync` (asylum-component-fifo, the FIFOs of `data`): never empty nor full, killed by 11 `sim_depth1_*` targets, and never full, killed by 6 (`echo`, `rx_errors`, `rx_glitch`, `rx_overrun`, `rx_pending`, `tx_irq`). Not simulated: `UART_TX_ENABLE` / `UART_RX_ENABLE` = false and `USER_DEFINE_BAUD_TICK` = false (checked by the `lint_ghdl_synth_*` and `syn_*` targets only; the constant outputs of a removed direction are simulated in `tb_uart_core`).
 
 ### Targets
 
@@ -579,6 +581,7 @@ The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, rece
 | `sim_basic_<name>` | `tb_UART` | One target per scenario: `sim_basic_reset_values`, `_rx`, `_rx_drift`, `_rx_glitch`, `_rx_parity`, `_tx`, `_loopback`, `_tx_flow`, `_rx_overrun`, `_rx_pending`, `_rx_errors`, `_tx_irq`, `_rts`, `_echo`, `_parity_policy`, `_baud`, `_rx_error_ack` (778 checks in all) |
 | `sim_rx_parity_drop` | `tb_UART` | `RX_PARITY_ERROR = "drop"`, every scenario (778 checks) |
 | `sim_rx_parity_halt` | `tb_UART` | `RX_PARITY_ERROR = "halt"`, every scenario (795 checks) |
+| `sim_depth1_<name>` | `tb_UART` | `DEPTH_TX = DEPTH_RX = 1` (the default of `sbi_UART`), one target per scenario but `parity_policy` (needs `DEPTH_RX >= 7`): `sim_depth1_reset_values`, `_rx`, `_rx_drift`, `_rx_glitch`, `_rx_parity`, `_tx`, `_loopback`, `_tx_flow`, `_rx_overrun`, `_rx_pending`, `_rx_errors`, `_tx_irq`, `_rts`, `_echo`, `_baud`, `_rx_error_ack` (586 checks in all) |
 | `sim_core` | `tb_uart_core` | Reference configuration of `uart_core` (TX and RX): build and elaboration only |
 | `sim_core_<name>` | `tb_uart_core` | One target per scenario of the reference configuration: `sim_core_tx`, `_rx`, `_loopback`, `_cts`, `_rx_errors`, `_rx_sampling`, `_rx_baud_mismatch` (1140 checks in all) |
 | `sim_core_tx_only` | `tb_uart_core` | `RX_ENABLE = false`: `tx`, `cts`, `rx_disabled` (70 checks) |
@@ -590,7 +593,7 @@ The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, rece
 | `lint_ghdl_synth_core`, `lint_ghdl_synth_core_tx_only` | `asylum.uart_core_wrapper` | `ghdl --synth` check of [syn/uart_core_wrapper.vhd](syn/uart_core_wrapper.vhd): `uart_core` with TX and RX, TX only |
 | `syn_core`, `syn_core_tx_only` | `asylum.uart_core_wrapper` | Synthesis of `uart_core` with Yosys, same 2 configurations |
 
-The reference configuration of a testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated. Every other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
+The reference configuration of a testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated; so has the configuration with the FIFO depths 1 (without a base target). Every other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
 
 Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-communication-uart/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`.
 
@@ -611,12 +614,12 @@ To run a list of scenarios, build the testbench once, then run the list without 
 
 ```bash
 make sim_basic                   # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:uart:3.3.0 --TESTS_LIST=rx,echo,rx --RX_PARITY_ERROR=halt
+fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:uart:4.0.0 --TESTS_LIST=rx,echo,rx --RX_PARITY_ERROR=halt
 ```
 
 or in the build directory of the target, `make run EXTRA_OPTIONS="-gTESTS_LIST=rx,echo -gRX_PARITY_ERROR=keep"`: `EXTRA_OPTIONS` replaces every generic set by the target, repeat the generics of the configuration.
 
-To add a scenario: a package `tb_UART_<name>_pkg` with a procedure `run` (in the `sim_basic` fileset), its name in `C_TESTS` and its case in `run_test` of `tb_UART_tests_pkg`, a `sim_basic_<name>` target and the name in the `TESTS_LIST` of the other configurations in [uart.core](uart.core), then `make mk/targets.txt` and `make ci_generate`.
+To add a scenario: a package `tb_UART_<name>_pkg` with a procedure `run` (in the `sim_basic` fileset), its name in `C_TESTS` and its case in `run_test` of `tb_UART_tests_pkg`, a `sim_basic_<name>` target, a `sim_depth1_<name>` target and the name in the `TESTS_LIST` of the other configurations in [uart.core](uart.core), then `make mk/targets.txt` and `make ci_generate`.
 
 Outside the CI, GHDL writes a waveform `dut.fst`, and `sbi_UART` writes the dumps `dump_uart_tx.txt`, `dump_uart_rx.txt` (and their `.dbg` annotated copies).
 

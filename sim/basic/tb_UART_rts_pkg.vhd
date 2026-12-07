@@ -15,6 +15,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (from tb_uart, test 14)
+-- 2026-12-07  1.1      mrosiere FIFO depth depth_rx
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -38,7 +39,8 @@ package tb_UART_rts_pkg is
   -- RTS# (registered output) inactive with a full RX FIFO, forced active while
   -- rts_enable = 0, active again once the RX FIFO is read
   procedure run
-    (signal   clk      : in    std_logic
+    (constant depth_rx : in    positive   -- DEPTH_RX
+    ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   rx       : out   std_logic  -- uart_rx_i
     ;signal   rts_b    : in    std_logic  -- uart_rts_b_o
@@ -49,7 +51,8 @@ end package tb_UART_rts_pkg;
 package body tb_UART_rts_pkg is
 
   procedure run
-    (signal   clk      : in    std_logic
+    (constant depth_rx : in    positive   -- DEPTH_RX
+    ;signal   clk      : in    std_logic
     ;signal   sbi_if   : inout t_sbi_if
     ;signal   rx       : out   std_logic  -- uart_rx_i
     ;signal   rts_b    : in    std_logic  -- uart_rts_b_o
@@ -58,7 +61,7 @@ package body tb_UART_rts_pkg is
     wr(UART_CTRL_RX, CTRL_EN or CTRL_FLOW_CTRL, "Enable UART RX with RTS", clk, sbi_if);
     cycles(2, clk);
     chk_bit(rts_b, '0', "RTS# active with an empty RX FIFO");
-    for i in 0 to C_DEPTH_RX-1 loop
+    for i in 0 to depth_rx-1 loop
       uart_send(byte(16#70#+i), C_BIT_PERIOD, rx);
     end loop;
     wait until rising_edge(clk);
@@ -69,7 +72,7 @@ package body tb_UART_rts_pkg is
     wr(UART_CTRL_RX, CTRL_EN or CTRL_FLOW_CTRL, "Enable RTS", clk, sbi_if);
     cycles(2, clk);
     chk_bit(rts_b, '1', "RTS# inactive again with a full RX FIFO");
-    for i in 0 to C_DEPTH_RX-1 loop
+    for i in 0 to depth_rx-1 loop
       chk(UART_DATA, byte(16#70#+i), "UART RX from full FIFO", clk, sbi_if);
     end loop;
     cycles(2, clk);

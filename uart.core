@@ -66,9 +66,14 @@ CAPI=2:
 # 2026-12-04  3.3.0    mrosiere isr rw1c with priority "hw" (asylum:system:GIC >= 3.0.0,
 #                               generators >= 2.12.0) : an event in the cycle of the
 #                               write of 1 to isr is kept ; scenario rx_error_ack
+# 2026-12-07  4.0.0    mrosiere DEPTH_TX / DEPTH_RX : positive, default 1 (was
+#                               natural, default 0 : no more depth 0, RTS#
+#                               always from the RX FIFO level), generics
+#                               DEPTH_TX / DEPTH_RX of tb_UART, targets
+#                               sim_depth1_<test>
 #-----------------------------------------------------------------------------
 
-name        : asylum:communication:uart:3.3.0
+name        : asylum:communication:uart:4.0.0
 description : UART TX and RX
 
 #=========================================
@@ -589,6 +594,186 @@ targets:
       - RX_PARITY_ERROR=halt
 
   #---------------------------------------
+  # tb_UART with the minimum FIFO depths (DEPTH_TX = DEPTH_RX = 1, the
+  # default of sbi_UART) : one sim_depth1_<test> target per scenario,
+  # every scenario but parity_policy (needs DEPTH_RX >= 7)
+  #---------------------------------------
+  sim_depth1_reset_values:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - reset values of the pads and registers, read / write of the registers
+    parameters      :
+      - TESTS_LIST=reset_values
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - reception without parity, every pattern
+    parameters      :
+      - TESTS_LIST=rx
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_drift:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - reception with a bit period +3 % and -3 %
+    parameters      :
+      - TESTS_LIST=rx_drift
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_glitch:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - glitch shorter than half a bit, RX FIFO not empty interrupt, isr records the masked sources
+    parameters      :
+      - TESTS_LIST=rx_glitch
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_parity:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - reception with even and odd parity, good and corrupted parity bit
+    parameters      :
+      - TESTS_LIST=rx_parity
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_tx:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - transmission without, with even and with odd parity, back to back frames
+    parameters      :
+      - TESTS_LIST=tx
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_loopback:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - internal loopback without, with even and with odd parity, parity mismatch
+    parameters      :
+      - TESTS_LIST=loopback
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_tx_flow:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - TX disabled and CTS# inactive keep the TX bytes, CTS# ignored while cts_enable = 0
+    parameters      :
+      - TESTS_LIST=tx_flow
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_overrun:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - blocking read, RTS# threshold, RX overrun event and interrupt
+    parameters      :
+      - TESTS_LIST=rx_overrun
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_pending:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - read of data during a frame lets the byte waiting in the receiver in, no overrun
+    parameters      :
+      - TESTS_LIST=rx_pending
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_errors:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - framing error, break and parity error events and interrupts
+    parameters      :
+      - TESTS_LIST=rx_errors
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_tx_irq:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - isr polling of the TX FIFO state, TX FIFO empty interrupt
+    parameters      :
+      - TESTS_LIST=tx_irq
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rts:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - RTS# with a full RX FIFO, rts_enable
+    parameters      :
+      - TESTS_LIST=rts
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_echo:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - echo mode (tx_use_loopback), CTS# = internal RTS#
+    parameters      :
+      - TESTS_LIST=echo
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_baud:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - baud rate written by software (57600 baud)
+    parameters      :
+      - TESTS_LIST=baud
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
+  sim_depth1_rx_error_ack:
+  #---------------------------------------
+    << : *sim_basic
+    description     : Simulation of sbi_UART (UVVM), FIFO depths 1 - RX framing error in the cycle of the write of 1 to isr, kept
+    parameters      :
+      - TESTS_LIST=rx_error_ack
+      - RX_PARITY_ERROR=keep
+      - DEPTH_TX=1
+      - DEPTH_RX=1
+
+  #---------------------------------------
   # tb_uart_core (sim/core) : compiled once per configuration (TX_ENABLE,
   # RX_ENABLE), scenarios chosen at run time (TESTS_LIST, empty : build and
   # elaboration only). Reference configuration TX and RX : sim_core (build
@@ -739,7 +924,8 @@ parameters :
 #=========================================
 
   #---------------------------------------
-  # Generics of sbi_UART_wrapper (lint_ghdl_synth_*, syn_*)
+  # Generics of sbi_UART_wrapper (lint_ghdl_synth_*, syn_*) ; DEPTH_TX
+  # and DEPTH_RX also of tb_UART (sim_depth1_*, default 16 in tb_UART)
   #---------------------------------------
   UART_TX_ENABLE :
     description : true, UART TX instantiated
@@ -760,15 +946,15 @@ parameters :
     paramtype   : generic
 
   DEPTH_TX :
-    description : Depth of the TX FIFO (0 = no FIFO)
+    description : Depth of the TX FIFO, minimum 1
     datatype    : int
-    default     : 0
+    default     : 1
     paramtype   : generic
 
   DEPTH_RX :
-    description : Depth of the RX FIFO (0 = no FIFO)
+    description : Depth of the RX FIFO, minimum 1
     datatype    : int
-    default     : 0
+    default     : 1
     paramtype   : generic
 
   TESTS_LIST :
