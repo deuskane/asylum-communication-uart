@@ -49,6 +49,9 @@
 -- 2026-12-04  1.12    mrosiere isr rw1c with priority "hw" (GIC_core
 --                              isr_set_o) : an event in the cycle of a
 --                              software clear is kept
+-- 2026-12-07  1.13    mrosiere DEPTH_TX / DEPTH_RX : positive, default 1
+--                              (no more depth 0 : RTS# always from the RX
+--                              FIFO level)
 -------------------------------------------------------------------------------
 
 library IEEE;
@@ -73,8 +76,8 @@ entity sbi_UART is
     UART_TX_ENABLE        : boolean := true;
     UART_RX_ENABLE        : boolean := true;
     USER_DEFINE_BAUD_TICK : boolean := true;
-    DEPTH_TX              : natural := 0;
-    DEPTH_RX              : natural := 0;
+    DEPTH_TX              : positive := 1; -- TX FIFO depth (minimum 1)
+    DEPTH_RX              : positive := 1; -- RX FIFO depth (minimum 1)
     -- Byte received with a parity error (parity error event : isr / imr
     -- source 6) : "keep" : stored in the RX FIFO (or echoed), "drop" :
     -- dropped, "halt" : stored (or echoed), then RX halted until software
@@ -125,6 +128,7 @@ architecture rtl of sbi_UART is
   -- RTS# is deasserted when the RX FIFO holds RX_RTS_LEVEL bytes or more :
   -- the remote transmitter can still send RX_RTS_MARGIN bytes (+1 byte
   -- pending in uart_rx_axis) after RTS# deassertion without overrun
+  -- (DEPTH_RX < 4 : DEPTH_RX - 1 bytes, + 1 pending)
   constant RX_RTS_MARGIN          : natural := 2;
   constant RX_RTS_LEVEL           : natural := max(DEPTH_RX - RX_RTS_MARGIN, 1);
 
@@ -365,39 +369,30 @@ begin  -- architecture rtl
     -- csr_fifo pops on the cycle where the read of data is not blocked
     -- (RX FIFO not empty) : the cycle where the SBI access completes, so a
     -- blocking read lasting several cycles is one pop
-    gen_rx_fifo: if DEPTH_RX > 0
-    generate
-      rx_fifo_push <= hw2sw.data.valid and sw2hw.data.ready;
-      rx_fifo_pop  <= sbi_ini_i.cs and sbi_ini_i.re and not sw2hw.data.hw2sw_empty
-                      when unsigned(sbi_ini_i.addr(UART_ADDR_WIDTH-1 downto 0)) = UART_DATA else
-                      '0';
+    rx_fifo_push <= hw2sw.data.valid and sw2hw.data.ready;
+    rx_fifo_pop  <= sbi_ini_i.cs and sbi_ini_i.re and not sw2hw.data.hw2sw_empty
+                    when unsigned(sbi_ini_i.addr(UART_ADDR_WIDTH-1 downto 0)) = UART_DATA else
+                    '0';
 
-      process (clk_i, arst_b_i) is
-      begin
-        if arst_b_i = '0'
+    process (clk_i, arst_b_i) is
+    begin
+      if arst_b_i = '0'
+      then
+        rx_fifo_nb_elt_r <= 0;
+      elsif rising_edge(clk_i)
+      then
+        if    (rx_fifo_push = '1') and (rx_fifo_pop = '0')
         then
-          rx_fifo_nb_elt_r <= 0;
-        elsif rising_edge(clk_i)
+          rx_fifo_nb_elt_r <= rx_fifo_nb_elt_r + 1;
+        elsif (rx_fifo_push = '0') and (rx_fifo_pop = '1')
         then
-          if    (rx_fifo_push = '1') and (rx_fifo_pop = '0')
-          then
-            rx_fifo_nb_elt_r <= rx_fifo_nb_elt_r + 1;
-          elsif (rx_fifo_push = '0') and (rx_fifo_pop = '1')
-          then
-            rx_fifo_nb_elt_r <= rx_fifo_nb_elt_r - 1;
-          end if;
+          rx_fifo_nb_elt_r <= rx_fifo_nb_elt_r - 1;
         end if;
-      end process;
+      end if;
+    end process;
 
-      rx_fifo_almost_full <= '1' when rx_fifo_nb_elt_r >= RX_RTS_LEVEL else
-                             '0';
-    end generate gen_rx_fifo;
-
-    gen_rx_fifo_b: if DEPTH_RX = 0
-    generate
-      -- No FIFO : RTS# deasserted while a received byte is pending
-      rx_fifo_almost_full <= it_rx_full;
-    end generate gen_rx_fifo_b;
+    rx_fifo_almost_full <= '1' when rx_fifo_nb_elt_r >= RX_RTS_LEVEL else
+                           '0';
   end generate gen_uart_rx;
 
   gen_uart_rx_b: if UART_RX_ENABLE = false
