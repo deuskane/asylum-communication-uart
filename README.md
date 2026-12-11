@@ -577,12 +577,12 @@ The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, rece
 | Target | Toplevel | Description |
 |--------|----------|-------------|
 | `default` | `sbi_UART` | HDL fileset + CSR generation (not a simulation) |
-| `sim_basic` | `tb_UART` | Reference configuration (`RX_PARITY_ERROR = "keep"`): build and elaboration only (`TESTS_LIST` empty), base of the scenario targets and of the list runs |
+| `_sim_basic` | `tb_UART` | Reference configuration (`RX_PARITY_ERROR = "keep"`): build and elaboration only (`TESTS_LIST` empty, no check), base of the scenario targets and of the list runs |
 | `sim_basic_<name>` | `tb_UART` | One target per scenario: `sim_basic_reset_values`, `_rx`, `_rx_drift`, `_rx_glitch`, `_rx_parity`, `_tx`, `_loopback`, `_tx_flow`, `_rx_overrun`, `_rx_pending`, `_rx_errors`, `_tx_irq`, `_rts`, `_echo`, `_parity_policy`, `_baud`, `_rx_error_ack` (778 checks in all) |
 | `sim_rx_parity_drop` | `tb_UART` | `RX_PARITY_ERROR = "drop"`, every scenario (778 checks) |
 | `sim_rx_parity_halt` | `tb_UART` | `RX_PARITY_ERROR = "halt"`, every scenario (795 checks) |
 | `sim_depth1_<name>` | `tb_UART` | `DEPTH_TX = DEPTH_RX = 1` (the default of `sbi_UART`), one target per scenario but `parity_policy` (needs `DEPTH_RX >= 7`): `sim_depth1_reset_values`, `_rx`, `_rx_drift`, `_rx_glitch`, `_rx_parity`, `_tx`, `_loopback`, `_tx_flow`, `_rx_overrun`, `_rx_pending`, `_rx_errors`, `_tx_irq`, `_rts`, `_echo`, `_baud`, `_rx_error_ack` (586 checks in all) |
-| `sim_core` | `tb_uart_core` | Reference configuration of `uart_core` (TX and RX): build and elaboration only |
+| `_sim_core` | `tb_uart_core` | Reference configuration of `uart_core` (TX and RX): build and elaboration only (no check) |
 | `sim_core_<name>` | `tb_uart_core` | One target per scenario of the reference configuration: `sim_core_tx`, `_rx`, `_loopback`, `_cts`, `_rx_errors`, `_rx_sampling`, `_rx_baud_mismatch` (1140 checks in all) |
 | `sim_core_tx_only` | `tb_uart_core` | `RX_ENABLE = false`: `tx`, `cts`, `rx_disabled` (70 checks) |
 | `sim_core_rx_only` | `tb_uart_core` | `TX_ENABLE = false`: `rx`, `rx_errors`, `rx_sampling`, `rx_baud_mismatch`, `tx_disabled` (907 checks) |
@@ -595,7 +595,7 @@ The testbench of `sbi_UART` was validated with 42 RTL mutants (transmitter, rece
 
 The reference configuration of a testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated; so has the configuration with the FIFO depths 1 (without a base target). Every other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
 
-Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-communication-uart/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`.
+Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-communication-uart/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`. Build-only targets start with `_`: they are not in the CI nor in `make nonreg_sim`, run them with `make _sim_<name>`.
 
 ### How to Run
 
@@ -613,8 +613,8 @@ make nonreg_syn                  # every syn_* target (Yosys, figures of Resourc
 To run a list of scenarios, build the testbench once, then run the list without recompiling, with FuseSoC (same `--build-root` and `--no-export` as the Makefile, so that the build of the target is reused; any generic of the target can be overridden after the VLNV):
 
 ```bash
-make sim_basic                   # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_basic asylum:communication:uart:4.0.0 --TESTS_LIST=rx,echo,rx --RX_PARITY_ERROR=halt
+make _sim_basic                  # build and elaboration (TESTS_LIST empty)
+fusesoc --cores-root . run --build-root build --no-export --run --target _sim_basic asylum:communication:uart:4.0.0 --TESTS_LIST=rx,echo,rx --RX_PARITY_ERROR=halt
 ```
 
 or in the build directory of the target, `make run EXTRA_OPTIONS="-gTESTS_LIST=rx,echo -gRX_PARITY_ERROR=keep"`: `EXTRA_OPTIONS` replaces every generic set by the target, repeat the generics of the configuration.
