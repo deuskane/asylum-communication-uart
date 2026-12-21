@@ -13,6 +13,22 @@
 
 Part of the [Asylum project](https://github.com/deuskane/asylum-project), a collection of small IP cores, written to be read and learned from.
 
+## Table of Contents
+
+1. [Overview](#overview)
+2. [Features](#features)
+3. [Block Diagram](#block-diagram)
+4. [Getting Started](#getting-started)
+5. [Hardware Interfaces](#hardware-interfaces)
+6. [Configuration](#configuration)
+7. [Resources](#resources)
+8. [Theory of Operation](#theory-of-operation)
+9. [Registers](#registers)
+10. [Programmer's Guide](#programmers-guide)
+11. [Design Verification](#design-verification)
+12. [Dependencies and Related IPs](#dependencies-and-related-ips)
+13. [License](#license)
+
 ## Overview
 
 This IP is a serial port with 8-bit frames. Software writes bytes to the `data` register: they go through a TX FIFO to the transmitter. Received bytes go into an RX FIFO, and software reads them from the same `data` register. The FIFO state and the receive errors are 8 interrupt sources, which software can also poll.
