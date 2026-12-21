@@ -250,45 +250,55 @@ A read of an empty RX FIFO, or a write to a full TX FIFO, holds the bus, and the
 
 #define UART_BASE ((uintptr_t)0x40002000u)   // example base address
 
+static inline void reg_wr(uintptr_t base, uint32_t offset, uint8_t data)
+{
+  *(volatile uint8_t *)(base + offset) = data;
+}
+
+static inline uint8_t reg_rd(uintptr_t base, uint32_t offset)
+{
+  return *(volatile uint8_t *)(base + offset);
+}
+
+static inline void uart_wr(uint32_t offset, uint8_t data)
+{
+  reg_wr(UART_BASE, offset, data);
+}
+
+static inline uint8_t uart_rd(uint32_t offset)
+{
+  return reg_rd(UART_BASE, offset);
+}
+
 #define UART_TX_FULL      (1u << 1)
 #define UART_RX_NOT_EMPTY (1u << 2)
-
-static inline void reg_wr(uint32_t offset, uint8_t data)
-{
-  *(volatile uint8_t *)(UART_BASE + offset) = data;
-}
-
-static inline uint8_t reg_rd(uint32_t offset)
-{
-  return *(volatile uint8_t *)(UART_BASE + offset);
-}
 
 // 8 data bits, no parity, no flow control
 void uart_init(uint32_t f_clk, uint32_t baud)
 {
   uint16_t cnt_max = (uint16_t)(f_clk / baud - 1);
 
-  reg_wr(UART_CTRL_TX, 0);
-  reg_wr(UART_CTRL_RX, 0);
-  reg_wr(UART_BAUD_TICK_CNT_MAX_LSB, cnt_max & 0xFF);
-  reg_wr(UART_BAUD_TICK_CNT_MAX_MSB, cnt_max >> 8);
-  reg_wr(UART_CTRL_TX, 1 << UART_CTRL_TX_TX_ENABLE);
-  reg_wr(UART_CTRL_RX, 1 << UART_CTRL_RX_RX_ENABLE);
-  reg_wr(UART_ISR, 0xFF);
+  uart_wr(UART_CTRL_TX, 0);
+  uart_wr(UART_CTRL_RX, 0);
+  uart_wr(UART_BAUD_TICK_CNT_MAX_LSB, cnt_max & 0xFF);
+  uart_wr(UART_BAUD_TICK_CNT_MAX_MSB, cnt_max >> 8);
+  uart_wr(UART_CTRL_TX, 1 << UART_CTRL_TX_TX_ENABLE);
+  uart_wr(UART_CTRL_RX, 1 << UART_CTRL_RX_RX_ENABLE);
+  uart_wr(UART_ISR, 0xFF);
 }
 
 // FIFO state: clear the level bits 3:0, then read isr
 static uint8_t uart_state(void)
 {
-  reg_wr(UART_ISR, 0x0F);
-  return reg_rd(UART_ISR);
+  uart_wr(UART_ISR, 0x0F);
+  return uart_rd(UART_ISR);
 }
 
 void uart_putc(uint8_t c)
 {
   while (uart_state() & UART_TX_FULL)
     ;
-  reg_wr(UART_DATA, c);
+  uart_wr(UART_DATA, c);
 }
 
 // Returns the received byte, or -1 if none
@@ -296,7 +306,7 @@ int uart_getc(void)
 {
   if (!(uart_state() & UART_RX_NOT_EMPTY))
     return -1;
-  return reg_rd(UART_DATA);
+  return uart_rd(UART_DATA);
 }
 ```
 
