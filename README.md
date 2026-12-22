@@ -62,11 +62,11 @@ use     asylum.uart_pkg.all;
 
   ins_uart : sbi_UART
     generic map
-    ( NAME                  => "UART0"
-     ,BAUD_RATE             => 115200
-     ,CLOCK_FREQ            => 50000000
-     ,DEPTH_TX              => 16
-     ,DEPTH_RX              => 16
+    ( NAME         => "UART0"
+     ,BAUD_RATE    => 115200
+     ,CLOCK_FREQ   => 50000000
+     ,DEPTH_TX     => 16
+     ,DEPTH_RX     => 16
     )
     port map
     ( clk_i        => clk
