@@ -33,7 +33,7 @@ Part of the [Asylum project](https://github.com/deuskane/asylum-project), a coll
 
 This IP is a serial port with 8 data bits per frame. Software writes bytes to the `data` register: they go through a TX FIFO to the transmitter. Received bytes go into an RX FIFO, and software reads them from the same `data` register. The FIFO state and the receive errors are 8 interrupt sources, which software can also poll.
 
-The transmitter and the receiver, without registers, form `uart_core`. A design can use it alone, with a valid/ready interface.
+The transmitter and the receiver, without registers, form `uart_core`, which a design can use alone with a valid/ready interface.
 
 ## Features
 
@@ -41,8 +41,7 @@ The transmitter and the receiver, without registers, form `uart_core`. A design 
 - Baud rate set by generics, or by software with a 16-bit divider; at least 8 clock cycles per bit
 - TX and RX FIFOs of configurable depth
 - Hardware flow control: CTS# and RTS#
-- RX errors: parity, framing, break, overrun; glitches rejected
-- Choice of what to do with a byte that has a parity error: keep, drop, or halt RX
+- RX errors: parity (byte kept, dropped, or RX halted), framing, break, overrun; glitches rejected
 - Serial loopback and echo mode, for self-test
 - TX or RX removable at elaboration
 - Seven 8-bit registers on the SBI bus
@@ -330,12 +329,7 @@ int uart_getc(void)
 
 ## Design Verification
 
-Two testbenches:
-
-| Testbench | DUT | Configurations (targets) |
-|-----------|-----|--------------------------|
-| [sim/basic/tb_UART.vhd](sim/basic/tb_UART.vhd): SBI BFM, UART BFM and monitor, 115200 baud | `sbi_UART` | FIFOs 16: `sim_basic_<name>` (`"keep"`), `sim_rx_parity_drop`, `sim_rx_parity_halt`; FIFOs 1: `sim_depth1_<name>` |
-| [sim/core/tb_uart_core.vhd](sim/core/tb_uart_core.vhd): UVVM UART BFM, 8 to 434 clock cycles per bit | `uart_core` | TX and RX: `sim_core_<name>`; `sim_core_tx_only`, `sim_core_rx_only`, `sim_core_disabled` |
+[sim/basic/tb_UART.vhd](sim/basic/tb_UART.vhd) tests `sbi_UART` with the SBI BFM, a UART BFM and a monitor, at 115200 baud. It runs with FIFOs of depth 16 and the three parity policies (`sim_basic_<name>` with `"keep"`, `sim_rx_parity_drop`, `sim_rx_parity_halt`), and with FIFOs of depth 1 (`sim_depth1_<name>`).
 
 Scenarios of `tb_UART`:
 
@@ -346,18 +340,20 @@ Scenarios of `tb_UART`:
 | `rx_drift` | Reception with a bit period 3 % longer, then 3 % shorter |
 | `rx_glitch` | A glitch shorter than half a bit is not a start bit; RX interrupt and mask |
 | `rx_parity` | Even and odd parity, corrupted parity bit |
-| `parity_policy` | `"keep"`, `"drop"` and `"halt"` on a byte with a parity error |
 | `tx` | Every bit of the frames, without and with parity, back-to-back frames |
 | `loopback` | Serial loopback, without and with parity |
-| `echo` | Echo mode: received bytes sent back, not stored |
 | `tx_flow` | Bytes wait in the TX FIFO while TX is disabled or CTS# is inactive |
-| `rts` | RTS# inactive with a full RX FIFO, active again once it is read |
 | `rx_overrun` | Overrun of a byte received while the RX FIFO is full; the pending byte is kept |
 | `rx_pending` | A byte waiting for room in the RX FIFO: no overrun, no duplicate |
 | `rx_errors` | Framing, break and parity error events |
-| `rx_error_ack` | An error in the cycle of its `isr` clear is kept |
 | `tx_irq` | TX FIFO state in `isr`, TX FIFO empty interrupt |
+| `rts` | RTS# inactive with a full RX FIFO, active again once it is read |
+| `echo` | Echo mode: received bytes sent back, not stored |
+| `parity_policy` | `"keep"`, `"drop"` and `"halt"` on a byte with a parity error |
 | `baud` | Divider written by software |
+| `rx_error_ack` | An error in the cycle of its `isr` clear is kept |
+
+[sim/core/tb_uart_core.vhd](sim/core/tb_uart_core.vhd) tests `uart_core` with the UVVM UART BFM, from 8 to 434 clock cycles per bit. It runs with TX and RX (`sim_core_<name>`), then with one direction or none (`sim_core_tx_only`, `sim_core_rx_only`, `sim_core_disabled`).
 
 Scenarios of `tb_uart_core`:
 
@@ -373,7 +369,7 @@ Scenarios of `tb_uart_core`:
 | `rx_sampling` | Each bit sampled within one cycle of its middle, 8 to 434 cycles per bit |
 | `rx_baud_mismatch` | A sender 2 % faster or slower is received |
 
-Not simulated: `UART_TX_ENABLE` / `UART_RX_ENABLE` = false and `USER_DEFINE_BAUD_TICK` = false. These are covered by the `lint_ghdl_synth_*` and `syn_*` targets. Both testbenches were checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: `UART_TX_ENABLE = false`, `UART_RX_ENABLE = false` and `USER_DEFINE_BAUD_TICK = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only. Both testbenches were checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
