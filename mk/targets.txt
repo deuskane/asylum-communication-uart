@@ -56,13 +56,13 @@ sim_depth1_tx_flow           : Simulation of sbi_UART (UVVM), FIFO depths 1 - TX
 sim_depth1_tx_irq            : Simulation of sbi_UART (UVVM), FIFO depths 1 - isr polling of the TX FIFO state, TX FIFO empty interrupt
 sim_rx_parity_drop           : Simulation of sbi_UART (UVVM) - bytes with a parity error dropped (RX_PARITY_ERROR drop), every scenario
 sim_rx_parity_halt           : Simulation of sbi_UART (UVVM) - RX halted after a byte with a parity error (RX_PARITY_ERROR halt), every scenario
-syn_core                     : Synthesis (Artix-7, sky130) of uart_core_wrapper, TX and RX
-syn_core_tx_only             : Synthesis (Artix-7, sky130) of uart_core_wrapper, TX only
-syn_default                  : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, default generics (PicoSoC)
-syn_fifo16                   : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, FIFO depths 16 (tb_UART)
-syn_fixed_baud               : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, fixed baud tick
-syn_parity_drop              : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, bytes with a parity error dropped
-syn_parity_halt              : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, RX halted after a byte with a parity error
-syn_rx_only                  : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, RX only
-syn_tx_only                  : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, TX only
+syn_core                     : Synthesis (sky130, ECP5) of uart_core_wrapper, TX and RX
+syn_core_tx_only             : Synthesis (sky130, ECP5) of uart_core_wrapper, TX only
+syn_default                  : Synthesis (sky130, ECP5) of sbi_UART_wrapper, default generics (PicoSoC)
+syn_fifo16                   : Synthesis (sky130, ECP5) of sbi_UART_wrapper, FIFO depths 16 (tb_UART)
+syn_fixed_baud               : Synthesis (sky130, ECP5) of sbi_UART_wrapper, fixed baud tick
+syn_parity_drop              : Synthesis (sky130, ECP5) of sbi_UART_wrapper, bytes with a parity error dropped
+syn_parity_halt              : Synthesis (sky130, ECP5) of sbi_UART_wrapper, RX halted after a byte with a parity error
+syn_rx_only                  : Synthesis (sky130, ECP5) of sbi_UART_wrapper, RX only
+syn_tx_only                  : Synthesis (sky130, ECP5) of sbi_UART_wrapper, TX only
 

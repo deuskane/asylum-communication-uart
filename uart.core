@@ -303,14 +303,13 @@ targets:
 
   #---------------------------------------
   # Synthesis : size of sbi_UART_wrapper with the generics of the target,
-  # Xilinx Artix-7 (LUT, FF, BRAM, DSP) and sky130 (area), by Yosys and
-  # its GHDL plugin. Same configurations as lint_ghdl_synth_*.
+  # sky130 and Lattice ECP5 (area and Fmax), by Yosys and its GHDL plugin. Same configurations as lint_ghdl_synth_*.
   # The pre_run hook (yosys_synth.sh of asylum:utils:yosys_synth) adds
   # yosys_synth.mk to the edalize Makefile.
   #---------------------------------------
   syn_default : &syn
     << : *lint_ghdl
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, default generics (PicoSoC)
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, default generics (PicoSoC)
     filesets_append : [syn, syn_yosys]
     tools :
       ghdl :
@@ -322,7 +321,7 @@ targets:
   syn_fifo16 :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, FIFO depths 16 (tb_UART)
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, FIFO depths 16 (tb_UART)
     parameters      :
       - DEPTH_TX=16
       - DEPTH_RX=16
@@ -331,7 +330,7 @@ targets:
   syn_tx_only :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, TX only
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, TX only
     parameters      :
       - UART_RX_ENABLE=false
       - DEPTH_TX=4
@@ -340,7 +339,7 @@ targets:
   syn_rx_only :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, RX only
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, RX only
     parameters      :
       - UART_TX_ENABLE=false
       - DEPTH_RX=4
@@ -349,7 +348,7 @@ targets:
   syn_fixed_baud :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, fixed baud tick
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, fixed baud tick
     parameters      :
       - USER_DEFINE_BAUD_TICK=false
 
@@ -357,7 +356,7 @@ targets:
   syn_parity_drop :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, bytes with a parity error dropped
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, bytes with a parity error dropped
     parameters      :
       - RX_PARITY_ERROR=drop
 
@@ -365,7 +364,7 @@ targets:
   syn_parity_halt :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of sbi_UART_wrapper, RX halted after a byte with a parity error
+    description     : Synthesis (sky130, ECP5) of sbi_UART_wrapper, RX halted after a byte with a parity error
     parameters      :
       - RX_PARITY_ERROR=halt
 
@@ -376,7 +375,7 @@ targets:
   syn_core :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of uart_core_wrapper, TX and RX
+    description     : Synthesis (sky130, ECP5) of uart_core_wrapper, TX and RX
     toplevel        : asylum.uart_core_wrapper
     parameters      :
       - TX_ENABLE=true
@@ -386,7 +385,7 @@ targets:
   syn_core_tx_only :
   #---------------------------------------
     << : *syn
-    description     : Synthesis (Artix-7, sky130) of uart_core_wrapper, TX only
+    description     : Synthesis (sky130, ECP5) of uart_core_wrapper, TX only
     toplevel        : asylum.uart_core_wrapper
     parameters      :
       - TX_ENABLE=true
