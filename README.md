@@ -142,61 +142,33 @@ A removed direction drives idle outputs: `uart_tx_o = '1'`, no received byte, no
 
 ## Resources
 
-**SkyWater sky130, objective area, version 4.0.0**
+**SkyWater sky130, version 4.0.0**
 
-| Rule | Description | Area (µm²) | kGE | Fmax (MHz) |
-|---|---|---|---|---|
-| `syn_default` | default generics, FIFOs 1 / 1 | 7948 | 2.12 | 342.3 |
-| `syn_fifo16` | FIFOs 16 / 16 | 17944 | 4.78 | 282.0 |
-| `syn_tx_only` | TX only, TX FIFO 4 | 5449 | 1.45 | 349.3 |
-| `syn_rx_only` | RX only, RX FIFO 4 | 6903 | 1.84 | 342.3 |
-| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | 6776 | 1.80 | 324.7 |
-| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | 7973 | 2.12 | 342.3 |
-| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | 7966 | 2.12 | 342.3 |
-| `syn_core` | `uart_core`, TX and RX | 5039 | 1.34 | 342.3 |
-| `syn_core_tx_only` | `uart_core`, TX only | 1939 | 0.52 | 376.6 |
+| Rule | Description | Objective | Area (µm²) | kGE | Fmax (MHz) |
+|---|---|---|---|---|---|
+| `syn_default` | default generics, FIFOs 1 / 1 | speed<br>area | 8645<br>7948 | 2.30<br>2.12 | 420.6<br>342.3 |
+| `syn_fifo16` | FIFOs 16 / 16 | speed<br>area | 18292<br>17944 | 4.87<br>4.78 | 339.5<br>282.0 |
+| `syn_tx_only` | TX only, TX FIFO 4 | speed<br>area | 5619<br>5449 | 1.50<br>1.45 | 428.4<br>349.3 |
+| `syn_rx_only` | RX only, RX FIFO 4 | speed<br>area | 7367<br>6903 | 1.96<br>1.84 | 432.5<br>342.3 |
+| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | speed<br>area | 6928<br>6776 | 1.85<br>1.80 | 391.0<br>324.7 |
+| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | speed<br>area | 8645<br>7973 | 2.30<br>2.12 | 403.8<br>342.3 |
+| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | speed<br>area | 8616<br>7966 | 2.29<br>2.12 | 403.8<br>342.3 |
+| `syn_core` | `uart_core`, TX and RX | speed<br>area | 5625<br>5039 | 1.50<br>1.34 | 428.7<br>342.3 |
+| `syn_core_tx_only` | `uart_core`, TX only | speed<br>area | 2028<br>1939 | 0.54<br>0.52 | 431.6<br>376.6 |
 
-**SkyWater sky130, objective speed, version 4.0.0**
+**Lattice ECP5, version 4.0.0**
 
-| Rule | Description | Area (µm²) | kGE | Fmax (MHz) |
-|---|---|---|---|---|
-| `syn_default` | default generics, FIFOs 1 / 1 | 8645 | 2.30 | 420.6 |
-| `syn_fifo16` | FIFOs 16 / 16 | 18292 | 4.87 | 339.5 |
-| `syn_tx_only` | TX only, TX FIFO 4 | 5619 | 1.50 | 428.4 |
-| `syn_rx_only` | RX only, RX FIFO 4 | 7367 | 1.96 | 432.5 |
-| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | 6928 | 1.85 | 391.0 |
-| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | 8645 | 2.30 | 403.8 |
-| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | 8616 | 2.29 | 403.8 |
-| `syn_core` | `uart_core`, TX and RX | 5625 | 1.50 | 428.7 |
-| `syn_core_tx_only` | `uart_core`, TX only | 2028 | 0.54 | 431.6 |
-
-**Lattice ECP5, objective area, version 4.0.0**
-
-| Rule | Description | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
-|---|---|---|---|---|---|---|---|---|---|
-| `syn_default` | default generics, FIFOs 1 / 1 | 280 | 167 | 23 | 0 | 8 | 0 | 0 | 166.3 |
-| `syn_fifo16` | FIFOs 16 / 16 | 318 | 171 | 43 | 4 | 10 | 0 | 0 | 145.7 |
-| `syn_tx_only` | TX only, TX FIFO 4 | 176 | 92 | 8 | 2 | 4 | 0 | 0 | 183.7 |
-| `syn_rx_only` | RX only, RX FIFO 4 | 227 | 115 | 15 | 2 | 3 | 0 | 0 | 165.2 |
-| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | 232 | 151 | 16 | 0 | 8 | 0 | 0 | 174.3 |
-| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | 281 | 168 | 23 | 0 | 7 | 0 | 0 | 155.9 |
-| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | 282 | 167 | 23 | 0 | 8 | 0 | 0 | 161.1 |
-| `syn_core` | `uart_core`, TX and RX | 142 | 103 | 23 | 0 | 3 | 0 | 0 | 167.6 |
-| `syn_core_tx_only` | `uart_core`, TX only | 55 | 42 | 8 | 0 | 1 | 0 | 0 | 216.6 |
-
-**Lattice ECP5, objective speed, version 4.0.0**
-
-| Rule | Description | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
-|---|---|---|---|---|---|---|---|---|---|
-| `syn_default` | default generics, FIFOs 1 / 1 | 291 | 167 | 23 | 0 | 21 | 0 | 0 | 156.4 |
-| `syn_fifo16` | FIFOs 16 / 16 | 342 | 171 | 43 | 4 | 29 | 0 | 0 | 150.5 |
-| `syn_tx_only` | TX only, TX FIFO 4 | 260 | 92 | 8 | 2 | 87 | 0 | 0 | 208.6 |
-| `syn_rx_only` | RX only, RX FIFO 4 | 239 | 115 | 15 | 2 | 16 | 0 | 0 | 152.9 |
-| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | 347 | 151 | 16 | 0 | 94 | 0 | 0 | 182.3 |
-| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | 294 | 168 | 23 | 0 | 20 | 0 | 0 | 161.5 |
-| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | 291 | 167 | 23 | 0 | 19 | 0 | 0 | 158.5 |
-| `syn_core` | `uart_core`, TX and RX | 150 | 103 | 23 | 0 | 12 | 0 | 0 | 160.6 |
-| `syn_core_tx_only` | `uart_core`, TX only | 109 | 42 | 8 | 0 | 58 | 0 | 0 | 205.8 |
+| Rule | Description | Objective | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `syn_default` | default generics, FIFOs 1 / 1 | speed<br>area | 291<br>280 | 167<br>167 | 23<br>23 | 0<br>0 | 21<br>8 | 0<br>0 | 0<br>0 | 156.4<br>166.3 |
+| `syn_fifo16` | FIFOs 16 / 16 | speed<br>area | 342<br>318 | 171<br>171 | 43<br>43 | 4<br>4 | 29<br>10 | 0<br>0 | 0<br>0 | 150.5<br>145.7 |
+| `syn_tx_only` | TX only, TX FIFO 4 | speed<br>area | 260<br>176 | 92<br>92 | 8<br>8 | 2<br>2 | 87<br>4 | 0<br>0 | 0<br>0 | 208.6<br>183.7 |
+| `syn_rx_only` | RX only, RX FIFO 4 | speed<br>area | 239<br>227 | 115<br>115 | 15<br>15 | 2<br>2 | 16<br>3 | 0<br>0 | 0<br>0 | 152.9<br>165.2 |
+| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | speed<br>area | 347<br>232 | 151<br>151 | 16<br>16 | 0<br>0 | 94<br>8 | 0<br>0 | 0<br>0 | 182.3<br>174.3 |
+| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | speed<br>area | 294<br>281 | 168<br>168 | 23<br>23 | 0<br>0 | 20<br>7 | 0<br>0 | 0<br>0 | 161.5<br>155.9 |
+| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | speed<br>area | 291<br>282 | 167<br>167 | 23<br>23 | 0<br>0 | 19<br>8 | 0<br>0 | 0<br>0 | 158.5<br>161.1 |
+| `syn_core` | `uart_core`, TX and RX | speed<br>area | 150<br>142 | 103<br>103 | 23<br>23 | 0<br>0 | 12<br>3 | 0<br>0 | 0<br>0 | 160.6<br>167.6 |
+| `syn_core_tx_only` | `uart_core`, TX only | speed<br>area | 109<br>55 | 42<br>42 | 8<br>8 | 0<br>0 | 58<br>1 | 0<br>0 | 0<br>0 | 205.8<br>216.6 |
 
 [How the figures are measured](https://github.com/deuskane/asylum-project/blob/main/doc/resources.md). The FIFOs are in LUTRAM on ECP5 and in flip-flops on sky130; a FIFO of depth 1 is in flip-flops.
 
