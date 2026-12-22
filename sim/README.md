@@ -3,6 +3,11 @@
 The testbenches were checked by mutation: a small change of the RTL (a mutant) must make at least
 one scenario fail. Each scenario was run alone, in every configuration where it applies.
 
+## Table of Contents
+
+1. [tb_uart_core](#tb_uart_core)
+2. [tb_UART](#tb_uart)
+
 ## tb_uart_core
 
 24 RTL mutants of `uart_core`: removed direction driving its outputs, baud rate generators
@@ -24,10 +29,7 @@ cycles early, each bit sampled 4 cycles after its start, each bit sampled at its
 42 RTL mutants: transmitter, receiver, baud rate generator, `sbi_UART`, register map. Each one was
 run scenario by scenario in the three configurations `"keep"`, `"drop"` and `"halt"`.
 
-- 40 are killed.
-- 2 do not change the function: receiver synchronizer bypassed (now in `uart_core`), first RX
-  sample one clock cycle earlier. Rerun on `sbi_UART` built on `uart_core` with its
-  synchronizers, every mutant is killed by the same scenarios.
+All 42 are killed.
 
 The configuration with the FIFO depths 1 (`sim_depth1_*`) was checked with 4 mutants that no
 `sim_basic_*` target kills:

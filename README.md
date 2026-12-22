@@ -31,7 +31,7 @@ Part of the [Asylum project](https://github.com/deuskane/asylum-project), a coll
 
 ## Overview
 
-This IP is a serial port with 8-bit frames. Software writes bytes to the `data` register: they go through a TX FIFO to the transmitter. Received bytes go into an RX FIFO, and software reads them from the same `data` register. The FIFO state and the receive errors are 8 interrupt sources, which software can also poll.
+This IP is a serial port with 8 data bits per frame. Software writes bytes to the `data` register: they go through a TX FIFO to the transmitter. Received bytes go into an RX FIFO, and software reads them from the same `data` register. The FIFO state and the receive errors are 8 interrupt sources, which software can also poll.
 
 The transmitter and the receiver, without registers, form `uart_core`. A design can use it alone, with a valid/ready interface.
 
@@ -146,31 +146,31 @@ A removed direction drives idle outputs: `uart_tx_o = '1'`, no received byte, no
 
 | Rule | Description | Objective | Area (µm²) | kGE | Fmax (MHz) |
 |---|---|---|---|---|---|
-| `syn_default` | default generics, FIFOs 1 / 1 | speed<br>area | 8645<br>7948 | 2.30<br>2.12 | 420.6<br>342.3 |
-| `syn_fifo16` | FIFOs 16 / 16 | speed<br>area | 18292<br>17944 | 4.87<br>4.78 | 339.5<br>282.0 |
-| `syn_tx_only` | TX only, TX FIFO 4 | speed<br>area | 5619<br>5449 | 1.50<br>1.45 | 428.4<br>349.3 |
-| `syn_rx_only` | RX only, RX FIFO 4 | speed<br>area | 7367<br>6903 | 1.96<br>1.84 | 432.5<br>342.3 |
-| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | speed<br>area | 6928<br>6776 | 1.85<br>1.80 | 391.0<br>324.7 |
-| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | speed<br>area | 8645<br>7973 | 2.30<br>2.12 | 403.8<br>342.3 |
-| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | speed<br>area | 8616<br>7966 | 2.29<br>2.12 | 403.8<br>342.3 |
-| `syn_core` | `uart_core`, TX and RX | speed<br>area | 5625<br>5039 | 1.50<br>1.34 | 428.7<br>342.3 |
-| `syn_core_tx_only` | `uart_core`, TX only | speed<br>area | 2028<br>1939 | 0.54<br>0.52 | 431.6<br>376.6 |
+| `syn_default` | `sbi_UART` | speed<br>area | 8645<br>7948 | 2.30<br>2.12 | 420.6<br>342.3 |
+| `syn_fifo16` | `sbi_UART`, `DEPTH_TX = 16`, `DEPTH_RX = 16` | speed<br>area | 18292<br>17944 | 4.87<br>4.78 | 339.5<br>282.0 |
+| `syn_tx_only` | `sbi_UART`, `UART_RX_ENABLE = false`, `DEPTH_TX = 4` | speed<br>area | 5619<br>5449 | 1.50<br>1.45 | 428.4<br>349.3 |
+| `syn_rx_only` | `sbi_UART`, `UART_TX_ENABLE = false`, `DEPTH_RX = 4` | speed<br>area | 7367<br>6903 | 1.96<br>1.84 | 432.5<br>342.3 |
+| `syn_fixed_baud` | `sbi_UART`, `USER_DEFINE_BAUD_TICK = false` | speed<br>area | 6928<br>6776 | 1.85<br>1.80 | 391.0<br>324.7 |
+| `syn_parity_drop` | `sbi_UART`, `RX_PARITY_ERROR = "drop"` | speed<br>area | 8645<br>7973 | 2.30<br>2.12 | 403.8<br>342.3 |
+| `syn_parity_halt` | `sbi_UART`, `RX_PARITY_ERROR = "halt"` | speed<br>area | 8616<br>7966 | 2.29<br>2.12 | 403.8<br>342.3 |
+| `syn_core` | `uart_core` | speed<br>area | 5625<br>5039 | 1.50<br>1.34 | 428.7<br>342.3 |
+| `syn_core_tx_only` | `uart_core`, `RX_ENABLE = false` | speed<br>area | 2028<br>1939 | 0.54<br>0.52 | 431.6<br>376.6 |
 
 **Lattice ECP5, version 4.0.0**
 
 | Rule | Description | Objective | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `syn_default` | default generics, FIFOs 1 / 1 | speed<br>area | 291<br>280 | 167<br>167 | 23<br>23 | 0<br>0 | 21<br>8 | 0<br>0 | 0<br>0 | 156.4<br>166.3 |
-| `syn_fifo16` | FIFOs 16 / 16 | speed<br>area | 342<br>318 | 171<br>171 | 43<br>43 | 4<br>4 | 29<br>10 | 0<br>0 | 0<br>0 | 150.5<br>145.7 |
-| `syn_tx_only` | TX only, TX FIFO 4 | speed<br>area | 260<br>176 | 92<br>92 | 8<br>8 | 2<br>2 | 87<br>4 | 0<br>0 | 0<br>0 | 208.6<br>183.7 |
-| `syn_rx_only` | RX only, RX FIFO 4 | speed<br>area | 239<br>227 | 115<br>115 | 15<br>15 | 2<br>2 | 16<br>3 | 0<br>0 | 0<br>0 | 152.9<br>165.2 |
-| `syn_fixed_baud` | FIFOs 1 / 1, fixed divider | speed<br>area | 347<br>232 | 151<br>151 | 16<br>16 | 0<br>0 | 94<br>8 | 0<br>0 | 0<br>0 | 182.3<br>174.3 |
-| `syn_parity_drop` | FIFOs 1 / 1, `RX_PARITY_ERROR = "drop"` | speed<br>area | 294<br>281 | 168<br>168 | 23<br>23 | 0<br>0 | 20<br>7 | 0<br>0 | 0<br>0 | 161.5<br>155.9 |
-| `syn_parity_halt` | FIFOs 1 / 1, `RX_PARITY_ERROR = "halt"` | speed<br>area | 291<br>282 | 167<br>167 | 23<br>23 | 0<br>0 | 19<br>8 | 0<br>0 | 0<br>0 | 158.5<br>161.1 |
-| `syn_core` | `uart_core`, TX and RX | speed<br>area | 150<br>142 | 103<br>103 | 23<br>23 | 0<br>0 | 12<br>3 | 0<br>0 | 0<br>0 | 160.6<br>167.6 |
-| `syn_core_tx_only` | `uart_core`, TX only | speed<br>area | 109<br>55 | 42<br>42 | 8<br>8 | 0<br>0 | 58<br>1 | 0<br>0 | 0<br>0 | 205.8<br>216.6 |
+| `syn_default` | `sbi_UART` | speed<br>area | 291<br>280 | 167<br>167 | 23<br>23 | 0<br>0 | 21<br>8 | 0<br>0 | 0<br>0 | 156.4<br>166.3 |
+| `syn_fifo16` | `sbi_UART`, `DEPTH_TX = 16`, `DEPTH_RX = 16` | speed<br>area | 342<br>318 | 171<br>171 | 43<br>43 | 4<br>4 | 29<br>10 | 0<br>0 | 0<br>0 | 150.5<br>145.7 |
+| `syn_tx_only` | `sbi_UART`, `UART_RX_ENABLE = false`, `DEPTH_TX = 4` | speed<br>area | 260<br>176 | 92<br>92 | 8<br>8 | 2<br>2 | 87<br>4 | 0<br>0 | 0<br>0 | 208.6<br>183.7 |
+| `syn_rx_only` | `sbi_UART`, `UART_TX_ENABLE = false`, `DEPTH_RX = 4` | speed<br>area | 239<br>227 | 115<br>115 | 15<br>15 | 2<br>2 | 16<br>3 | 0<br>0 | 0<br>0 | 152.9<br>165.2 |
+| `syn_fixed_baud` | `sbi_UART`, `USER_DEFINE_BAUD_TICK = false` | speed<br>area | 347<br>232 | 151<br>151 | 16<br>16 | 0<br>0 | 94<br>8 | 0<br>0 | 0<br>0 | 182.3<br>174.3 |
+| `syn_parity_drop` | `sbi_UART`, `RX_PARITY_ERROR = "drop"` | speed<br>area | 294<br>281 | 168<br>168 | 23<br>23 | 0<br>0 | 20<br>7 | 0<br>0 | 0<br>0 | 161.5<br>155.9 |
+| `syn_parity_halt` | `sbi_UART`, `RX_PARITY_ERROR = "halt"` | speed<br>area | 291<br>282 | 167<br>167 | 23<br>23 | 0<br>0 | 19<br>8 | 0<br>0 | 0<br>0 | 158.5<br>161.1 |
+| `syn_core` | `uart_core` | speed<br>area | 150<br>142 | 103<br>103 | 23<br>23 | 0<br>0 | 12<br>3 | 0<br>0 | 0<br>0 | 160.6<br>167.6 |
+| `syn_core_tx_only` | `uart_core`, `RX_ENABLE = false` | speed<br>area | 109<br>55 | 42<br>42 | 8<br>8 | 0<br>0 | 58<br>1 | 0<br>0 | 0<br>0 | 205.8<br>216.6 |
 
-[How the figures are measured](https://github.com/deuskane/asylum-project/blob/main/doc/resources.md). The FIFOs are in LUTRAM on ECP5 and in flip-flops on sky130; a FIFO of depth 1 is in flip-flops.
+[How the figures are measured](https://github.com/deuskane/asylum-project/blob/main/doc/resources.md). A FIFO of depth 1 is in flip-flops.
 
 ## Theory of Operation
 
@@ -191,7 +191,7 @@ A write to `data` pushes a byte into the TX FIFO; a read pops a byte from the RX
 
 ![UART frame](doc/uart-frame.svg)
 
-One bit lasts `baud_tick_cnt_max + 1` clock cycles. After reset, `baud_tick_cnt_max = CLOCK_FREQ / BAUD_RATE - 1`: 433 for 115200 baud at 50 MHz. Write it while TX and RX are disabled: each enable holds its direction in reset.
+One bit lasts `baud_tick_cnt_max + 1` clock cycles. After reset, `baud_tick_cnt_max = CLOCK_FREQ / BAUD_RATE - 1`: 433 for 115200 baud at 50 MHz. Write it while TX and RX are disabled: an enable at 0 holds its direction in reset.
 
 The receiver starts its baud rate generator on the falling edge of the start bit and samples each bit in its middle, within one clock cycle. It accepts a sender up to 2 % faster or slower. It needs **at least 8 clock cycles per bit**: below, it receives nothing. At 50 MHz this gives up to 6.25 Mbaud.
 
@@ -260,11 +260,13 @@ Seven 8-bit registers: `isr` (0x0), `imr` (0x1), `data` (0x2), `ctrl_tx` (0x4), 
 
 A read of an empty RX FIFO, or a write to a full TX FIFO, holds the bus, and the CPU, until the UART moves. If TX is disabled, a write to a full TX FIFO never completes. Poll `isr` instead: write 1 to bits 3:0, then read `isr`. Read `data` only when bit 2 is set; write it only when bit 1 is clear.
 
+### Example
+
 ```c
 #include <stdint.h>
 #include "UART_csr.h"
 
-#define UART_BASE ((uintptr_t)0x40002000u)   // example base address
+#define UART_BASE ((uintptr_t)0x40002000u)   // example base address: use the address map of your SoC
 
 static inline void reg_wr(uintptr_t base, uint32_t offset, uint8_t data)
 {
@@ -328,7 +330,7 @@ int uart_getc(void)
 
 ## Design Verification
 
-Two testbenches. The header of each scenario package (`sim/<dir>/tb_*_<name>_pkg.vhd`) gives the details.
+Two testbenches:
 
 | Testbench | DUT | Configurations (targets) |
 |-----------|-----|--------------------------|
@@ -340,19 +342,38 @@ Scenarios of `tb_UART`:
 | Scenario | Checks |
 |----------|--------|
 | `reset_values` | Reset values of the pads and registers |
-| `rx`, `rx_drift`, `rx_glitch` | Reception, bit period ± 3 %, glitch rejected |
-| `rx_parity`, `parity_policy` | Parity even and odd, the three policies |
-| `tx` | Every bit of the frames, with and without parity |
-| `loopback`, `echo` | Serial loopback, echo mode |
-| `tx_flow`, `rts` | CTS# and RTS# |
-| `rx_overrun`, `rx_pending` | Full RX FIFO: overrun, no byte lost or duplicated |
-| `rx_errors`, `rx_error_ack` | Framing, break, parity events; an event in the cycle of its clear is kept |
+| `rx` | Reception without parity, every pattern |
+| `rx_drift` | Reception with a bit period 3 % longer, then 3 % shorter |
+| `rx_glitch` | A glitch shorter than half a bit is not a start bit; RX interrupt and mask |
+| `rx_parity` | Even and odd parity, corrupted parity bit |
+| `parity_policy` | `"keep"`, `"drop"` and `"halt"` on a byte with a parity error |
+| `tx` | Every bit of the frames, without and with parity, back-to-back frames |
+| `loopback` | Serial loopback, without and with parity |
+| `echo` | Echo mode: received bytes sent back, not stored |
+| `tx_flow` | Bytes wait in the TX FIFO while TX is disabled or CTS# is inactive |
+| `rts` | RTS# inactive with a full RX FIFO, active again once it is read |
+| `rx_overrun` | Overrun of a byte received while the RX FIFO is full; the pending byte is kept |
+| `rx_pending` | A byte waiting for room in the RX FIFO: no overrun, no duplicate |
+| `rx_errors` | Framing, break and parity error events |
+| `rx_error_ack` | An error in the cycle of its `isr` clear is kept |
 | `tx_irq` | TX FIFO state in `isr`, TX FIFO empty interrupt |
 | `baud` | Divider written by software |
 
-Scenarios of `tb_uart_core`: `tx`, `rx`, `loopback`, `cts`, `rx_errors`, `tx_disabled`, `rx_disabled`, `rx_sampling` (each bit sampled within one cycle of its middle, 8 to 434 cycles per bit) and `rx_baud_mismatch` (sender ± 2 %).
+Scenarios of `tb_uart_core`:
 
-Not simulated: `UART_TX_ENABLE` / `UART_RX_ENABLE` = false and `USER_DEFINE_BAUD_TICK` = false. These are covered by the `lint_ghdl_synth_*` and `syn_*` targets. Both testbenches were checked with RTL mutants: see [sim/README.md](sim/README.md). How to run, list runs and CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+| Scenario | Checks |
+|----------|--------|
+| `tx` | Every bit of the frames, without and with parity; `cfg_tx_enable_i = 0` holds TX in reset |
+| `rx` | Reception without and with parity, corrupted parity bit; `cfg_rx_enable_i = 0` holds RX in reset |
+| `loopback` | `uart_tx_o` looped to `uart_rx_i` at two baud rates; different TX and RX parities |
+| `cts` | No byte taken while CTS# is inactive; a frame in progress ends |
+| `rx_errors` | Framing error, break, overrun: one pulse each |
+| `tx_disabled` | `TX_ENABLE = false`: idle line, bytes accepted and dropped |
+| `rx_disabled` | `RX_ENABLE = false`: no byte and no error, whatever comes on `uart_rx_i` |
+| `rx_sampling` | Each bit sampled within one cycle of its middle, 8 to 434 cycles per bit |
+| `rx_baud_mismatch` | A sender 2 % faster or slower is received |
+
+Not simulated: `UART_TX_ENABLE` / `UART_RX_ENABLE` = false and `USER_DEFINE_BAUD_TICK` = false. These are covered by the `lint_ghdl_synth_*` and `syn_*` targets. Both testbenches were checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
