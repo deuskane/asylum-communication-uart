@@ -98,7 +98,8 @@ Top-level entity: **`sbi_UART`** ([hdl/sbi_uart.vhd](hdl/sbi_uart.vhd)).
 | Interrupt | `it_o` | out | std_logic | OR of the `isr` bits enabled in `imr` |
 | Debug | `debug_o` | out | uart_debug_t | TX and RX FSM state, RX bit counter, last parity error |
 
-Connect the asynchronous inputs directly to the pads.
+> [!NOTE]
+> `uart_rx_i` and `uart_cts_b_i` are synchronized inside: connect them directly to the pads.
 
 ### uart_core: UART without registers
 
@@ -184,13 +185,16 @@ A removed direction drives idle outputs: `uart_tx_o = '1'`, no received byte, no
 
 ### Data path
 
-A write to `data` pushes a byte into the TX FIFO; a read pops a byte from the RX FIFO. Both are **blocking**: the access holds the bus until the FIFO has room or a byte (see [Never stall the bus](#never-stall-the-bus)).
+A write to `data` pushes a byte into the TX FIFO; a read pops a byte from the RX FIFO. Both are **blocking**: the access holds the bus until the FIFO has room or a byte (see the warning of the [Programmer's Guide](#programmers-guide)).
 
 ### Frame and baud rate
 
 ![UART frame](doc/uart-frame.svg)
 
-One bit lasts `baud_tick_cnt_max + 1` clock cycles. After reset, `baud_tick_cnt_max = CLOCK_FREQ / BAUD_RATE - 1`: 433 for 115200 baud at 50 MHz. Write it while TX and RX are disabled: an enable at 0 holds its direction in reset.
+One bit lasts `baud_tick_cnt_max + 1` clock cycles. After reset, `baud_tick_cnt_max = CLOCK_FREQ / BAUD_RATE - 1`: 433 for 115200 baud at 50 MHz.
+
+> [!IMPORTANT]
+> Write `baud_tick_cnt_max` while TX and RX are disabled: an enable at 0 holds its direction in reset.
 
 The receiver starts its baud rate generator on the falling edge of the start bit and samples each bit in its middle, within one clock cycle. It accepts a sender up to 2 % faster or slower. It needs **at least 8 clock cycles per bit**: below, it receives nothing. At 50 MHz this gives up to 6.25 Mbaud.
 
@@ -255,9 +259,8 @@ Seven 8-bit registers: `isr` (0x0), `imr` (0x1), `data` (0x2), `ctrl_tx` (0x4), 
 3. Write `ctrl_tx` and `ctrl_rx`: enable, parity, loopback, flow control.
 4. Write `isr = 0xFF` to clear old events, then `imr`.
 
-### Never stall the bus
-
-A read of an empty RX FIFO, or a write to a full TX FIFO, holds the bus, and the CPU, until the UART moves. If TX is disabled, a write to a full TX FIFO never completes. Poll `isr` instead: write 1 to bits 3:0, then read `isr`. Read `data` only when bit 2 is set; write it only when bit 1 is clear.
+> [!WARNING]
+> A read of an empty RX FIFO, or a write to a full TX FIFO, holds the bus, and the CPU, until the UART moves. If TX is disabled, a write to a full TX FIFO never completes. Poll `isr` instead: write 1 to bits 3:0, then read `isr`. Read `data` only when bit 2 is set; write it only when bit 1 is clear.
 
 ### Example
 
