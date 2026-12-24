@@ -147,7 +147,7 @@ A removed direction drives idle outputs: `uart_tx_o = '1'`, no received byte, no
 | Rule | Description | Objective | Area (µm²) | kGE | Fmax (MHz) |
 |---|---|---|---|---|---|
 | `syn_default` | `sbi_UART` | speed<br>area | 8645<br>7948 | 2.30<br>2.12 | 420.6<br>342.3 |
-| `syn_fifo16` | `sbi_UART`, `DEPTH_TX = 16`, `DEPTH_RX = 16` | speed<br>area | 18292<br>17944 | 4.87<br>4.78 | 339.5<br>282.0 |
+| `syn_fifo16` | `sbi_UART`, `DEPTH_TX = 16`, `DEPTH_RX = 16` | speed<br>area | 18293<br>17943 | 4.87<br>4.78 | 339.5<br>282.0 |
 | `syn_tx_only` | `sbi_UART`, `UART_RX_ENABLE = false`, `DEPTH_TX = 4` | speed<br>area | 5619<br>5449 | 1.50<br>1.45 | 428.4<br>349.3 |
 | `syn_rx_only` | `sbi_UART`, `UART_TX_ENABLE = false`, `DEPTH_RX = 4` | speed<br>area | 7367<br>6903 | 1.96<br>1.84 | 432.5<br>342.3 |
 | `syn_fixed_baud` | `sbi_UART`, `USER_DEFINE_BAUD_TICK = false` | speed<br>area | 6928<br>6776 | 1.85<br>1.80 | 391.0<br>324.7 |
