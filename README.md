@@ -92,11 +92,11 @@ Top-level entity: **`sbi_UART`** ([hdl/sbi_uart.vhd](hdl/sbi_uart.vhd)).
 | Bus | `sbi_ini_i` | in | sbi_ini_t | SBI request: 3 address bits, 8-bit data |
 | | `sbi_tgt_o` | out | sbi_tgt_t | SBI response |
 | UART | `uart_tx_o` | out | std_logic | Serial output, idle high |
-| | `uart_rx_i` | in | std_logic | Serial input, idle high. Asynchronous: synchronized inside |
-| | `uart_cts_b_i` | in | std_logic | Clear To Send, active low. Asynchronous: synchronized inside |
+| | `uart_rx_i` | in | std_logic | Serial input, idle high |
+| | `uart_cts_b_i` | in | std_logic | Clear To Send, active low. Ignored while `ctrl_tx.cts_enable = 0` |
 | | `uart_rts_b_o` | out | std_logic | Request To Send, active low, registered (see [Flow control](#loopback-and-flow-control)) |
 | Interrupt | `it_o` | out | std_logic | OR of the `isr` bits enabled in `imr` |
-| Debug | `debug_o` | out | uart_debug_t | TX and RX FSM state, RX bit counter, last parity error |
+| Debug | `debug_o` | out | uart_debug_t | TX and RX state, RX bit counter and sampling tick, last parity error |
 
 > [!NOTE]
 > `uart_rx_i` and `uart_cts_b_i` are synchronized inside: connect them directly to the pads.
@@ -131,14 +131,14 @@ A removed direction drives idle outputs: `uart_tx_o = '1'`, no received byte, no
 |------|------|---------|-------------|
 | `NAME` | string | `""` | Instance name, visible in `sbi_tgt_o.info` |
 | `CLOCK_FREQ` | integer | `50000000` | Frequency of `clk_i` in Hz |
-| `BAUD_RATE` | integer | `115200` | Baud rate after reset. Needs `CLOCK_FREQ / BAUD_RATE >= 8` |
+| `BAUD_RATE` | integer | `115200` | Baud rate after reset. `CLOCK_FREQ / BAUD_RATE` must be from 8 to 65536 |
 | `BAUD_TICK_CNT_WIDTH` | integer | `16` | Width of the divider. Keep 16 (two 8-bit registers) |
 | `USER_DEFINE_BAUD_TICK` | boolean | `true` | `true`: software can write the divider. `false`: fixed to `CLOCK_FREQ / BAUD_RATE - 1` |
 | `UART_TX_ENABLE` | boolean | `true` | `false`: no transmitter. Writes to `data` are dropped |
-| `UART_RX_ENABLE` | boolean | `true` | `false`: no receiver |
-| `DEPTH_TX`, `DEPTH_RX` | positive | `1` | FIFO depths, minimum 1. They set most of the area |
+| `UART_RX_ENABLE` | boolean | `true` | `false`: no receiver. A read of `data` never completes |
+| `DEPTH_TX`, `DEPTH_RX` | positive | `1` | FIFO depths: a power of 2, 1 included |
 | `RX_PARITY_ERROR` | string | `"keep"` | `"keep"`, `"drop"` or `"halt"`: see [Parity error policy](#parity-error-policy) |
-| `FILENAME_TX`, `FILENAME_RX` | string | `"dump_uart_tx.txt"`, `"dump_uart_rx.txt"` | Simulation only: dump of the sent and received bytes |
+| `FILENAME_TX`, `FILENAME_RX` | string | `"dump_uart_tx.txt"`, `"dump_uart_rx.txt"` | Simulation only: files with the sent and received bytes. Use other names for each instance |
 
 ## Resources
 
@@ -191,7 +191,7 @@ A write to `data` pushes a byte into the TX FIFO; a read pops a byte from the RX
 
 ![UART frame](doc/uart-frame.svg)
 
-One bit lasts `baud_tick_cnt_max + 1` clock cycles. After reset, `baud_tick_cnt_max = CLOCK_FREQ / BAUD_RATE - 1`: 433 for 115200 baud at 50 MHz.
+One bit lasts `baud_tick_cnt_max + 1` clock cycles. After reset, `baud_tick_cnt_max = CLOCK_FREQ / BAUD_RATE - 1`: 433 for 115200 baud at 50 MHz. The division is rounded down, so check the result when a bit has few clock cycles: 3 Mbaud at 50 MHz gives 16 cycles per bit, 4 % too fast.
 
 > [!IMPORTANT]
 > Write `baud_tick_cnt_max` while TX and RX are disabled: an enable at 0 holds its direction in reset.
@@ -217,13 +217,13 @@ The transmitter takes a byte from the TX FIFO when it is enabled, idle, and CTS#
 
 - `"keep"`: the byte is stored. `isr` bit 6 says that an error occurred, not which byte had it.
 - `"drop"`: the byte is dropped and `isr` bit 6 is set.
-- `"halt"`: the byte is stored and RX stops until software clears `isr` bit 6. The bad byte is the last one in the RX FIFO. Software drains the FIFO by polling, then clears bit 6 to resume.
+- `"halt"`: the byte is stored and RX stops until software clears `isr` bit 6. The bad byte is the last one in the RX FIFO: the next byte waits in the receiver, the following ones are overruns. Software drains the FIFO by polling, then clears bit 6 to resume.
 
 ### Loopback and flow control
 
-- `ctrl_rx.rx_use_loopback = 1`: serial loopback, TX is connected to RX.
-- `ctrl_tx.tx_use_loopback = 1`: echo mode. Received bytes are sent back and do not reach the RX FIFO.
-- `ctrl_rx.rts_enable = 1`: RTS# goes high when the RX FIFO holds `max(DEPTH_RX - 2, 1)` bytes or more, or while RX is halted. The remote sender can still send 2 bytes without overrun.
+- `ctrl_rx.rx_use_loopback = 1`: serial loopback, TX is connected to RX. `uart_rx_i` is ignored, and the bytes still go out on `uart_tx_o`.
+- `ctrl_tx.tx_use_loopback = 1`: echo mode. Received bytes are sent back and do not reach the RX FIFO. Writes to `data` are dropped. With `cts_enable = 1`, TX follows the internal RTS#, not `uart_cts_b_i`.
+- `ctrl_rx.rts_enable = 1`: RTS# goes high when the RX FIFO holds `max(DEPTH_RX - 2, 1)` bytes or more, or while RX is halted. The remote sender can still send 3 bytes without overrun, 2 with `DEPTH_RX = 2`, and only 1 with `DEPTH_RX = 1` or while RX is halted. RTS# is low after reset, before RX is enabled.
 
 Both loopbacks need TX and RX.
 
@@ -242,7 +242,7 @@ Both loopbacks need TX and RX.
 
 An active source sets its `isr` bit, even when masked. `it_o = OR(isr and imr)`. Software clears a bit by writing 1; if the source is active in the same cycle, the bit stays set. A level bit is set again while its source is active.
 
-TX FIFO empty rises when the last byte leaves the FIFO, while it is still being sent: an interrupt-driven driver can write the next bytes in time.
+TX FIFO empty rises when the last byte leaves the FIFO, while it is still being sent: an interrupt-driven driver can write the next bytes in time, and masks this bit when it has nothing to send.
 
 ## Registers
 
@@ -259,8 +259,10 @@ Seven 8-bit registers: `isr` (0x0), `imr` (0x1), `data` (0x2), `ctrl_tx` (0x4), 
 3. Write `ctrl_tx` and `ctrl_rx`: enable, parity, loopback, flow control.
 4. Write `isr = 0xFF` to clear old events, then `imr`.
 
+Before you disable TX or change the baud rate, wait for TX FIFO empty, then for 12 bit times. No flag shows the end of the last frame, and clearing `tx_enable` cuts it.
+
 > [!WARNING]
-> A read of an empty RX FIFO, or a write to a full TX FIFO, holds the bus, and the CPU, until the UART moves. If TX is disabled, a write to a full TX FIFO never completes. Poll `isr` instead: write 1 to bits 3:0, then read `isr`. Read `data` only when bit 2 is set; write it only when bit 1 is clear.
+> A read of an empty RX FIFO, or a write to a full TX FIFO, holds the bus, and the CPU, until the UART moves. If the direction is disabled, the access never completes. Poll `isr` instead: write 1 to bits 3:0, then read `isr`. Read `data` only when bit 2 is set; write it only when bit 1 is clear.
 
 ### Example
 
@@ -332,7 +334,7 @@ int uart_getc(void)
 
 ## Design Verification
 
-[sim/basic/tb_UART.vhd](sim/basic/tb_UART.vhd) tests `sbi_UART` with the SBI BFM, a UART BFM and a monitor, at 115200 baud. It runs with FIFOs of depth 16 and the three parity policies (`sim_basic_<name>` with `"keep"`, `sim_rx_parity_drop`, `sim_rx_parity_halt`), and with FIFOs of depth 1 (`sim_depth1_<name>`).
+[sim/basic/tb_UART.vhd](sim/basic/tb_UART.vhd) tests `sbi_UART` with the SBI BFM, a UART BFM and a monitor, at 115200 baud. It runs with FIFOs of depth 16 and the three parity policies (`sim_basic_<name>` with `"keep"`, `sim_rx_parity_drop`, `sim_rx_parity_halt`), and with FIFOs of depth 1 (`sim_depth1_<name>`, every scenario but `parity_policy`).
 
 Scenarios of `tb_UART`:
 
@@ -372,7 +374,7 @@ Scenarios of `tb_uart_core`:
 | `rx_sampling` | Each bit sampled within one cycle of its middle, 8 to 434 cycles per bit |
 | `rx_baud_mismatch` | A sender 2 % faster or slower is received |
 
-Not simulated: `UART_TX_ENABLE = false`, `UART_RX_ENABLE = false` and `USER_DEFINE_BAUD_TICK = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only. Both testbenches were checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: `UART_TX_ENABLE = false`, `UART_RX_ENABLE = false` and `USER_DEFINE_BAUD_TICK = false`, covered by the `lint_ghdl_synth_*` and `syn_*` targets only; `WIDTH` of `uart_core` other than 8. Both testbenches were checked with RTL mutants: see [sim/README.md](sim/README.md). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 
